@@ -1,0 +1,27 @@
+RUTAENTREGA 1.0 — PROTOTIPO
+
+Incluye:
+- Registro, edición y eliminación de encomiendas.
+- Municipios: Medellín, Bello, Sabaneta, Envigado, La Estrella, Caldas e Itagüí.
+- Teléfono, valor por cobrar y observaciones.
+- Estados pendiente/entregada y resumen de cobros.
+- Dirección fija de salida configurable.
+- Orden aproximado por cercanía usando geocodificación Nominatim/OpenStreetMap.
+- Enlaces a Google Maps (recorrido) y Waze (una parada).
+- Tema claro/oscuro, colores y respaldo JSON.
+- Almacenamiento local del navegador.
+
+LIMITACIONES IMPORTANTES:
+1. El orden se calcula por distancia geográfica en línea recta (vecino más cercano), no por tiempo de conducción, tráfico ni restricciones viales.
+2. La consulta de direcciones requiere internet y usa Nominatim. El servicio gratuito tiene políticas y límites; para uso intensivo habría que evaluar un proveedor o instancia propia.
+3. Google Maps puede limitar la cantidad de paradas aceptadas en un enlace. Waze se abre por destino individual.
+4. Los datos se guardan en el dispositivo/navegador. Exporta respaldos. No hay sincronización automática entre celular y tablet.
+5. Es un prototipo para probar, no un producto validado para operación comercial.
+
+PRUEBA:
+- Abre index.html en un navegador para probar las funciones básicas.
+- Para instalar como PWA, publica los archivos en un hosting HTTPS. GitHub Pages ofrece hosting estático gratuito; también se puede servir desde un computador local con un servidor web.
+- En Android, abre la dirección HTTPS en Chrome y usa el menú > Instalar aplicación / Añadir a pantalla de inicio.
+
+Privacidad:
+No ingreses datos reales de clientes en esta versión de prueba hasta revisar y aceptar el flujo de geocodificación y almacenamiento local. Las direcciones se envían a Nominatim al solicitar la optimización.

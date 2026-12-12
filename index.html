@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172554">
+<title>RutaEntrega</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--accent:#2563eb;--bg:#f3f6fb;--panel:#fff;--ink:#172033;--muted:#64748b;--line:#e2e8f0;--good:#15803d;--warn:#b45309;--shadow:0 8px 28px #0f172a12}
+[data-theme="dark"]{--bg:#0b1220;--panel:#121c2e;--ink:#e5edf9;--muted:#9aabc4;--line:#26354d;--shadow:0 8px 28px #0003}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#172554,#1d4ed8);color:white;padding:22px max(18px,calc((100vw - 900px)/2));}
+header h1{margin:0;font-size:23px}header p{margin:5px 0 0;color:#dbeafe}
+main{max-width:900px;margin:auto;padding:16px 14px 90px}
+.toolbar,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.toolbar{justify-content:space-between;margin:4px 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:12px;font-weight:650;color:var(--muted);margin:9px 0 5px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--bg);color:var(--ink);font:inherit;min-width:0}
+textarea{min-height:72px;resize:vertical}
+button{border:0;border-radius:11px;padding:11px 14px;background:var(--accent);color:white;font-weight:700;font:inherit;cursor:pointer}
+button.secondary{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button.danger{background:#dc2626}button:disabled{opacity:.45}
+.full{width:100%}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat{background:var(--bg);padding:12px;border-radius:12px}.stat strong{display:block;font-size:20px}
+.pill{display:inline-block;padding:4px 8px;border-radius:99px;background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700}
+[data-theme="dark"] .pill{background:#1e3a8a;color:#bfdbfe}
+.stop{border:1px solid var(--line);border-radius:13px;padding:13px;margin:9px 0;background:var(--panel)}
+.stophead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.stop h3{font-size:15px;margin:0 0 3px}.stop p{margin:4px 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.stop .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.stop .actions button{font-size:12px;padding:8px 10px}
+.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:12px}.tabs button{white-space:nowrap}
+.hidden{display:none!important}.empty{text-align:center;padding:22px;color:var(--muted)}
+.notice{background:#eff6ff;color:#1e40af;padding:11px;border-radius:11px;font-size:13px}
+[data-theme="dark"] .notice{background:#172554;color:#bfdbfe}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.stats strong{font-size:17px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header><h1>📦 RutaEntrega</h1><p>Administra tus encomiendas y organiza tus recorridos</p></header>
+<main>
+<div class="toolbar">
+  <div><strong id="today"></strong><div class="small">Tus entregas, en un solo lugar</div></div>
+  <div class="row"><button class="secondary" id="themeBtn">☾ Tema</button><button class="secondary" id="settingsBtn">⚙ Ajustes</button></div>
+</div>
+<div class="stats">
+ <div class="stat"><span class="small">Pendientes</span><strong id="pendingCount">0</strong></div>
+ <div class="stat"><span class="small">Por cobrar</span><strong id="pendingMoney">$0</strong></div>
+ <div class="stat"><span class="small">Entregadas</span><strong id="doneCount">0</strong></div>
+</div>
+<div class="tabs" style="margin-top:16px">
+ <button id="tabNew">＋ Nueva</button><button class="secondary" id="tabList">Encomiendas</button><button class="secondary" id="tabRoute">Recorrido</button>
+</div>
+<section id="newPanel" class="card">
+ <h2 id="formTitle">Registrar encomienda</h2>
+ <form id="deliveryForm">
+  <input type="hidden" id="editId">
+  <div class="grid">
+   <div><label for="person">Nombre del destinatario *</label><input id="person" required placeholder="Nombre y apellido"></div>
+   <div><label for="municipality">Municipio *</label><select id="municipality" required><option value="">Seleccionar</option><option>Medellín</option><option>Bello</option><option>Sabaneta</option><option>Envigado</option><option>La Estrella</option><option>Caldas</option><option>Itagüí</option></select></div>
+  </div>
+  <label for="address">Dirección completa *</label><input id="address" required placeholder="Ej. Calle 50 # 45-20, barrio...">
+  <div class="grid">
+   <div><label for="phone">Teléfono de contacto</label><input id="phone" inputmode="tel" placeholder="300 000 0000"></div>
+   <div><label for="amount">Valor por cobrar (COP)</label><input id="amount" type="number" min="0" step="100" placeholder="0"></div>
+  </div>
+  <label for="notes">Observaciones</label><textarea id="notes" placeholder="Indicaciones para la entrega..."></textarea>
+  <div class="row" style="margin-top:13px"><button type="submit" id="saveBtn">Guardar encomienda</button><button type="button" class="secondary hidden" id="cancelEdit">Cancelar</button></div>
+ </form>
+</section>
+<section id="listPanel" class="card hidden">
+ <div class="toolbar"><h2 style="margin:0">Mis encomiendas</h2><select id="filter" style="width:auto"><option value="all">Todas</option><option value="pending">Pendientes</option><option value="done">Entregadas</option></select></div>
+ <div id="deliveryList"></div>
+</section>
+<section id="routePanel" class="card hidden">
+ <h2>Organizar recorrido</h2>
+ <div class="notice" id="originSummary">Configura primero tu dirección fija de salida en Ajustes.</div>
+ <div class="row" style="margin:12px 0"><button id="optimizeBtn">✦ Calcular orden por cercanía</button><button class="secondary" id="googleBtn">Abrir ruta en Google Maps</button></div>
+ <div class="small">La optimización usa coordenadas geográficas aproximadas. Para calcular distancias, primero intenta ubicar las direcciones mediante un servicio gratuito de geocodificación. Revisa el orden antes de salir.</div>
+ <div id="routeList" style="margin-top:12px"></div>
+</section>
+<section id="settingsPanel" class="card hidden">
+ <h2>Ajustes de la aplicación</h2>
+ <label for="origin">Dirección fija de salida *</label><input id="origin" placeholder="Ej. Carrera 50 # 50-20, Medellín, Antioquia">
+ <div class="grid">
+  <div><label for="accent">Color principal</label><select id="accent"><option value="#2563eb">Azul</option><option value="#0f766e">Verde petróleo</option><option value="#7c3aed">Violeta</option><option value="#db5b20">Naranja</option><option value="#be123c">Rojo</option></select></div>
+  <div><label for="appearance">Apariencia</label><select id="appearance"><option value="light">Clara</option><option value="dark">Oscura</option><option value="system">Según dispositivo</option></select></div>
+ </div>
+ <div class="row" style="margin-top:13px"><button id="saveSettings">Guardar ajustes</button><button class="secondary" id="exportBtn">Exportar respaldo</button><button class="secondary" id="importBtn">Importar respaldo</button><input id="importFile" type="file" accept="application/json" class="hidden"></div>
+ <p class="small">Los datos se guardan localmente en este navegador/dispositivo. Exporta respaldos periódicamente y no borres los datos del navegador si no tienes copia.</p>
+</section>
+<p class="small" style="text-align:center;margin-top:20px">RutaEntrega 1.0 · Prototipo gratuito · Datos almacenados en este dispositivo</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const MUNICIPALITIES=['Medellín','Bello','Sabaneta','Envigado','La Estrella','Caldas','Itagüí'];
+let deliveries=JSON.parse(localStorage.getItem('re_deliveries')||'[]');
+let settings=JSON.parse(localStorage.getItem('re_settings')||'{"origin":"","accent":"#2563eb","appearance":"light"}');
+let routeOrder=[];
+const save=()=>localStorage.setItem('re_deliveries',JSON.stringify(deliveries));
+const money=n=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(Number(n)||0);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function applySettings(){
+ document.documentElement.style.setProperty('--accent',settings.accent||'#2563eb');
+ let dark=settings.appearance==='dark'||(settings.appearance==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+ document.documentElement.dataset.theme=dark?'dark':'light';
+ $('origin').value=settings.origin||'';$('accent').value=settings.accent||'#2563eb';$('appearance').value=settings.appearance||'light';
+}
+function stats(){
+ const pending=deliveries.filter(x=>!x.done);
+ $('pendingCount').textContent=pending.length;$('doneCount').textContent=deliveries.length-pending.length;
+ $('pendingMoney').textContent=money(pending.reduce((s,x)=>s+(+x.amount||0),0));
+ $('today').textContent=new Date().toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'});
+}
+function show(panel){
+ ['newPanel','listPanel','routePanel','settingsPanel'].forEach(x=>$(x).classList.toggle('hidden',x!==panel));
+ ['tabNew','tabList','tabRoute'].forEach((x,i)=>$(x).classList.toggle('secondary',!(['newPanel','listPanel','routePanel'][i]===panel)));
+}
+function renderList(){
+ const f=$('filter').value;let arr=deliveries.filter(x=>f==='all'||(f==='done'?x.done:!x.done));
+ $('deliveryList').innerHTML=arr.length?arr.map(x=>`<article class="stop">
+ <div class="stophead"><div><h3>${esc(x.person)} <span class="pill">${x.done?'Entregada':'Pendiente'}</span></h3><p>${esc(x.municipality)} · ${esc(x.address)}</p></div><strong>${money(x.amount)}</strong></div>
+ <p>☎ ${esc(x.phone||'Sin teléfono')} ${x.notes?' · '+esc(x.notes):''}</p>
+ <div class="actions"><button class="secondary" onclick="editDelivery('${x.id}')">Editar</button><button onclick="toggleDone('${x.id}')">${x.done?'Reabrir':'Marcar entregada'}</button><button class="secondary" onclick="openWaze('${x.id}')">Waze</button><button class="secondary" onclick="openGoogleOne('${x.id}')">Maps</button><button class="danger" onclick="removeDelivery('${x.id}')">Eliminar</button></div>
+ </article>`).join(''):'<div class="empty">No hay encomiendas en esta vista.</div>';
+ stats();
+}
+function resetForm(){ $('deliveryForm').reset();$('editId').value='';$('formTitle').textContent='Registrar encomienda';$('saveBtn').textContent='Guardar encomienda';$('cancelEdit').classList.add('hidden');}
+$('deliveryForm').addEventListener('submit',e=>{
+ e.preventDefault();let id=$('editId').value;
+ let item={id:id||crypto.randomUUID(),person:$('person').value.trim(),municipality:$('municipality').value,address:$('address').value.trim(),phone:$('phone').value.trim(),amount:+$('amount').value||0,notes:$('notes').value.trim(),done:id?(deliveries.find(x=>x.id===id)?.done||false):false,createdAt:Date.now()};
+ if(id)deliveries=deliveries.map(x=>x.id===id?item:x);else deliveries.push(item);
+ save();resetForm();renderList();show('listPanel');
+});
+window.editDelivery=id=>{let x=deliveries.find(x=>x.id===id);if(!x)return;show('newPanel');$('editId').value=id;$('person').value=x.person;$('municipality').value=x.municipality;$('address').value=x.address;$('phone').value=x.phone;$('amount').value=x.amount;$('notes').value=x.notes;$('formTitle').textContent='Editar encomienda';$('saveBtn').textContent='Guardar cambios';$('cancelEdit').classList.remove('hidden')};
+window.toggleDone=id=>{deliveries=deliveries.map(x=>x.id===id?{...x,done:!x.done}:x);save();renderList();renderRoute()};
+window.removeDelivery=id=>{if(confirm('¿Eliminar esta encomienda?')){deliveries=deliveries.filter(x=>x.id!==id);save();renderList();renderRoute()}};
+window.openWaze=id=>{let x=deliveries.find(x=>x.id===id);if(x)window.open('https://waze.com/ul?q='+encodeURIComponent(x.address+', '+x.municipality+', Antioquia, Colombia')+'&navigate=yes','_blank')};
+window.openGoogleOne=id=>{let x=deliveries.find(x=>x.id===id);if(x)window.open('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(x.address+', '+x.municipality+', Antioquia, Colombia')+'&travelmode=driving','_blank')};
+$('cancelEdit').onclick=resetForm;
+$('tabNew').onclick=()=>{resetForm();show('newPanel')};
+$('tabList').onclick=()=>{renderList();show('listPanel')};
+$('tabRoute').onclick=()=>{renderRoute();show('routePanel')};
+$('settingsBtn').onclick=()=>{applySettings();show('settingsPanel')};
+$('themeBtn').onclick=()=>{settings.appearance=document.documentElement.dataset.theme==='dark'?'light':'dark';localStorage.setItem('re_settings',JSON.stringify(settings));applySettings()};
+$('filter').onchange=renderList;
+$('saveSettings').onclick=()=>{settings={origin:$('origin').value.trim(),accent:$('accent').value,appearance:$('appearance').value};localStorage.setItem('re_settings',JSON.stringify(settings));applySettings();renderRoute();alert('Ajustes guardados.')};
+function renderRoute(){
+ $('originSummary').textContent=settings.origin?'Salida fija: '+settings.origin:'Configura primero tu dirección fija de salida en Ajustes.';
+ let arr=routeOrder.length?routeOrder.map(id=>deliveries.find(x=>x.id===id)).filter(x=>x&&!x.done):deliveries.filter(x=>!x.done);
+ $('routeList').innerHTML=arr.length?arr.map((x,i)=>`<article class="stop"><div class="stophead"><div><h3>${i+1}. ${esc(x.person)}</h3><p>${esc(x.municipality)} · ${esc(x.address)}</p></div><strong>${money(x.amount)}</strong></div><div class="actions"><button class="secondary" onclick="moveStop('${x.id}',-1)">↑ Subir</button><button class="secondary" onclick="moveStop('${x.id}',1)">↓ Bajar</button><button class="secondary" onclick="openWaze('${x.id}')">Navegar con Waze</button></div></article>`).join(''):'<div class="empty">No tienes entregas pendientes para organizar.</div>';
+}
+window.moveStop=(id,delta)=>{let arr=routeOrder.length?routeOrder.slice():deliveries.filter(x=>!x.done).map(x=>x.id);let i=arr.indexOf(id),j=i+delta;if(i<0||j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];routeOrder=arr;renderRoute()};
+async function geocode(q){
+ const url='https://nominatim.openstreetmap.org/search?format=json&limit=1&country=Colombia&q='+encodeURIComponent(q+', Antioquia, Colombia');
+ const r=await fetch(url,{headers:{'Accept-Language':'es'}});if(!r.ok)throw Error('No fue posible consultar el geocodificador');const d=await r.json();if(!d.length)throw Error('No se encontró: '+q);return {lat:+d[0].lat,lon:+d[0].lon};
+}
+const dist=(a,b)=>{let R=6371,p=Math.PI/180,dlat=(b.lat-a.lat)*p,dlon=(b.lon-a.lon)*p;let h=Math.sin(dlat/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(dlon/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+$('optimizeBtn').onclick=async()=>{
+ if(!settings.origin){alert('Configura primero la dirección fija de salida en Ajustes.');return}
+ let arr=deliveries.filter(x=>!x.done);if(!arr.length){alert('No hay entregas pendientes.');return}
+ $('optimizeBtn').disabled=true;$('optimizeBtn').textContent='Calculando...';
+ try{
+  let origin=await geocode(settings.origin);let points=[];
+  for(let x of arr){let p=await geocode(x.address+', '+x.municipality);points.push({...x,coord:p});}
+  let remaining=points.slice(),current=origin,ordered=[];
+  while(remaining.length){remaining.sort((a,b)=>dist(current,a.coord)-dist(current,b.coord));let next=remaining.shift();ordered.push(next);current=next.coord;}
+  routeOrder=ordered.map(x=>x.id);renderRoute();alert('Recorrido organizado por cercanía geográfica. Verifica las direcciones y el orden antes de salir.');
+ }catch(err){alert('No se pudo calcular el orden: '+err.message+'. Revisa las direcciones o ajusta el orden manualmente.');}
+ finally{$('optimizeBtn').disabled=false;$('optimizeBtn').textContent='✦ Calcular orden por cercanía'}
+};
+$('googleBtn').onclick=()=>{
+ if(!settings.origin){alert('Configura primero la dirección fija de salida.');return}
+ let arr=(routeOrder.length?routeOrder.map(id=>deliveries.find(x=>x.id===id)).filter(x=>x&&!x.done):deliveries.filter(x=>!x.done));
+ if(!arr.length){alert('No hay entregas pendientes.');return}
+ // Google Maps Directions URL: origin, destination and intermediate waypoints.
+ let dest=arr[arr.length-1],wps=arr.slice(0,-1).map(x=>x.address+', '+x.municipality+', Antioquia');
+ let url='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(settings.origin+', Antioquia, Colombia')+'&destination='+encodeURIComponent(dest.address+', '+dest.municipality+', Antioquia, Colombia')+'&travelmode=driving';
+ if(wps.length)url+='&waypoints='+encodeURIComponent(wps.join('|'));
+ window.open(url,'_blank');
+};
+$('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify({deliveries,settings},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='respaldo-rutaentrega.json';a.click();URL.revokeObjectURL(a.href)};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.deliveries))throw Error();deliveries=d.deliveries;settings=d.settings||settings;save();localStorage.setItem('re_settings',JSON.stringify(settings));applySettings();renderList();renderRoute();alert('Respaldo importado.')}catch{alert('El archivo no parece ser un respaldo válido.')}e.target.value=''};
+applySettings();stats();renderList();renderRoute();show('newPanel');
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
