@@ -17,3 +17,13 @@
   "description": "Registro y organización de entregas para el Valle de Aburrá",
   "icons": []
 }
+{
+  "name": "RutaEntrega - Administrador de encomiendas",
+  "short_name": "RutaEntrega",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#172554",
+  "description": "Registro y organización de entregas para el Valle de Aburrá",
+  "icons": []
+}
