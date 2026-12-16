@@ -1,0 +1,13 @@
+
+{
+  "name": "RutaEntrega 2.0",
+  "short_name": "RutaEntrega",
+  "description": "Gestión inteligente de recorridos y trabajo del conductor",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f4f8",
+  "theme_color": "#10243a",
+  "lang": "es"
+}
