@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10243a">
+<title>RutaEntrega 2.0</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f4f8;
+  color: #172b40;
+}
+
+header {
+  background: #10243a;
+  color: white;
+  padding: 22px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 25px;
+}
+
+header p {
+  margin-bottom: 0;
+  color: #b9c9d9;
+}
+
+main {
+  padding: 18px;
+  max-width: 850px;
+  margin: auto;
+}
+
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 15px;
+  box-shadow: 0 2px 8px #00000010;
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 19px;
+}
+
+.menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+button {
+  background: #1769aa;
+  color: white;
+  border: 0;
+  padding: 16px 10px;
+  border-radius: 9px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button:active {
+  opacity: .8;
+}
+
+.status {
+  color: #16804a;
+  font-weight: bold;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #718096;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>RutaEntrega 2.0</h1>
+  <p>Gestión inteligente del conductor</p>
+</header>
+
+<main>
+
+  <section class="card">
+    <h2>Panel principal</h2>
+    <p>Bienvenido a RutaEntrega 2.0.</p>
+    <p class="status">Sistema iniciado correctamente</p>
+  </section>
+
+  <section class="card">
+    <h2>Módulos de trabajo</h2>
+
+    <div class="menu">
+      <button onclick="abrirModulo('Recorridos')">📍 Recorridos</button>
+      <button onclick="abrirModulo('Diario del conductor')">📋 Diario del conductor</button>
+      <button onclick="abrirModulo('Vehículo')">🏍️ Vehículo</button>
+      <button onclick="abrirModulo('Documentos')">📁 Documentos</button>
+      <button onclick="abrirModulo('Sincronización')">☁️ Sincronización</button>
+      <button onclick="abrirModulo('Configuración')">⚙️ Configuración</button>
+    </div>
+  </section>
+
+  <section class="card" id="contenido">
+    <h2>Estado de RutaEntrega</h2>
+    <p>La estructura inicial está preparada.</p>
+    <p>Los módulos se desarrollarán progresivamente.</p>
+  </section>
+
+</main>
+
+<footer>
+  RutaEntrega 2.0 | Versión en desarrollo
+</footer>
+
+<script>
+function abrirModulo(nombre) {
+  document.getElementById("contenido").innerHTML =
+    "<h2>" + nombre + "</h2>" +
+    "<p>Módulo en construcción.</p>" +
+    "<p>Próximamente disponible en RutaEntrega 2.0.</p>";
+}
+
+localStorage.setItem("rutaentrega_version", "2.0");
+</script>
+
+</body>
+</html>
