@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#10243a">
 <title>RutaEntrega 2.0</title>
-
+<link rel="manifest" href="./manifest.webmanifest">
 <style>
 * {
   box-sizing: border-box;
@@ -137,6 +137,14 @@ function abrirModulo(nombre) {
 
 localStorage.setItem("rutaentrega_version", "2.0");
 </script>
-
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(() => console.log("RutaEntrega 2.0 preparada"))
+      .catch(error => console.error(error));
+  });
+}
+</script>
 </body>
 </html>
