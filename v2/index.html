@@ -114,7 +114,26 @@ footer {
       <button onclick="abrirModulo('Configuración')">⚙️ Configuración</button>
     </div>
   </section>
+<section class="card">
+  <h2>Prueba de almacenamiento</h2>
 
+  <input
+    id="datoPrueba"
+    type="text"
+    placeholder="Escribe un dato de prueba"
+    style="width:100%;padding:12px;margin-bottom:10px;"
+  >
+
+  <button onclick="guardarPrueba()">
+    Guardar información
+  </button>
+
+  <button onclick="leerPrueba()" style="margin-top:10px;">
+    Consultar información
+  </button>
+
+  <p id="resultadoDB">Esperando prueba...</p>
+</section>
   <section class="card" id="contenido">
     <h2>Estado de RutaEntrega</h2>
     <p>La estructura inicial está preparada.</p>
@@ -126,7 +145,7 @@ footer {
 <footer>
   RutaEntrega 2.0 | Versión en desarrollo
 </footer>
-
+<script src="./db.js"></script>
 <script>
 function abrirModulo(nombre) {
   document.getElementById("contenido").innerHTML =
@@ -135,7 +154,48 @@ function abrirModulo(nombre) {
     "<p>Próximamente disponible en RutaEntrega 2.0.</p>";
 }
 
-localStorage.setItem("rutaentrega_version", "2.0");
+localStorage.setItem("rutaentrega_version", "2.0");async function guardarPrueba() {
+  try {
+    const dato = document.getElementById("datoPrueba").value;
+
+    if (!dato.trim()) {
+      alert("Escribe primero un dato.");
+      return;
+    }
+
+    await RutaDB.guardar("registros", {
+      id: "prueba-inicial",
+      contenido: dato,
+      fecha: new Date().toISOString()
+    });
+
+    document.getElementById("resultadoDB").textContent =
+      "Información guardada correctamente.";
+
+  } catch (error) {
+    console.error(error);
+    alert("Error al guardar: " + error.message);
+  }
+}
+
+async function leerPrueba() {
+  try {
+    const datos = await RutaDB.listar("registros");
+
+    const prueba = datos.find(
+      dato => dato.id === "prueba-inicial"
+    );
+
+    document.getElementById("resultadoDB").textContent =
+      prueba
+        ? "Dato recuperado: " + prueba.contenido
+        : "Todavía no hay información guardada.";
+
+  } catch (error) {
+    console.error(error);
+    alert("Error al consultar: " + error.message);
+  }
+}
 </script>
 <script>
 if ("serviceWorker" in navigator) {
