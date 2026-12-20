@@ -302,3 +302,600 @@ if ("serviceWorker" in navigator) {
 </script>
 </body>
 </html>
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10243a">
+<title>RutaEntrega 2.0</title>
+<link rel="manifest" href="./manifest.webmanifest">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f4f8;
+  color: #172b40;
+}
+
+header {
+  background: #10243a;
+  color: white;
+  padding: 20px;
+}
+
+header h1 { margin: 0; font-size: 25px; }
+header p { color: #b9c9d9; margin-bottom: 0; }
+
+main {
+  padding: 15px;
+  max-width: 850px;
+  margin: auto;
+}
+
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 17px;
+  margin-bottom: 15px;
+  box-shadow: 0 2px 8px #00000010;
+}
+
+h2 { font-size: 19px; margin-top: 0; }
+
+button, .link-button {
+  background: #1769aa;
+  color: white;
+  border: 0;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+
+button:active { opacity: .8; }
+
+.menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ccd5df;
+  border-radius: 8px;
+  font-size: 15px;
+  margin-top: 6px;
+  margin-bottom: 13px;
+  background: white;
+}
+
+textarea {
+  min-height: 75px;
+  resize: vertical;
+}
+
+label {
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.full { width: 100%; }
+
+.secondary { background: #526579; }
+.danger { background: #bd3c3c; }
+.success { background: #16804a; }
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stat {
+  background: #edf3f8;
+  padding: 14px;
+  border-radius: 9px;
+}
+
+.stat strong {
+  display: block;
+  font-size: 22px;
+  margin-top: 5px;
+}
+
+.delivery {
+  border: 1px solid #dce3eb;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.delivery h3 { margin: 0 0 8px; }
+
+.delivery p {
+  margin: 6px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.actions button, .actions a { flex: 1; text-align: center; }
+
+.status {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  background: #fff0c7;
+  color: #805b00;
+}
+
+.status.entregada {
+  background: #d9f4e3;
+  color: #176c3b;
+}
+
+.status.no-entregada {
+  background: #fce0e0;
+  color: #a12c2c;
+}
+
+.muted { color: #718096; }
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #718096;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>RutaEntrega 2.0</h1>
+  <p>Gestión inteligente del conductor</p>
+</header>
+
+<main>
+
+<section class="card">
+  <h2>Panel principal</h2>
+  <p>Bienvenido a RutaEntrega 2.0.</p>
+  <p style="color:#16804a;font-weight:bold">
+    Sistema de almacenamiento preparado
+  </p>
+</section>
+
+<section class="card">
+  <h2>Módulos de trabajo</h2>
+  <div class="menu">
+    <button onclick="abrirModulo('Recorridos')">📍 Recorridos</button>
+    <button onclick="abrirModulo('Diario del conductor')">📋 Diario</button>
+    <button onclick="abrirModulo('Vehículo')">🏍️ Vehículo</button>
+    <button onclick="abrirModulo('Documentos')">📁 Documentos</button>
+    <button onclick="abrirModulo('Sincronización')">☁️ Sincronización</button>
+    <button onclick="abrirModulo('Configuración')">⚙️ Configuración</button>
+  </div>
+</section>
+
+<section class="card" id="contenido">
+  <h2>Estado de RutaEntrega</h2>
+  <p>Selecciona un módulo para comenzar.</p>
+</section>
+
+<section class="card">
+  <h2>Prueba de almacenamiento</h2>
+  <input id="datoPrueba" placeholder="Escribe un dato de prueba">
+  <button class="full" onclick="guardarPrueba()">Guardar información</button>
+  <button class="full secondary" style="margin-top:8px"
+  onclick="leerPrueba()">Consultar información</button>
+  <p id="resultadoDB" class="muted">Almacenamiento local.</p>
+</section>
+
+</main>
+
+<footer>RutaEntrega 2.0 | Versión en desarrollo</footer>
+
+<script src="./db.js"></script>
+
+<script>
+
+const contenido = document.getElementById("contenido");
+
+function escapar(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, caracter => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[caracter]);
+}
+
+function formatoDinero(valor) {
+  return Number(valor || 0).toLocaleString("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0
+  });
+}
+
+function nuevoId() {
+  return Date.now().toString() + Math.random().toString(36).slice(2);
+}
+
+function abrirModulo(nombre) {
+  if (nombre === "Recorridos") {
+    mostrarRecorridos();
+    return;
+  }
+
+  contenido.innerHTML = `
+    <h2>${escapar(nombre)}</h2>
+    <p>Este módulo se desarrollará en la siguiente etapa.</p>
+    <button onclick="mostrarInicio()">Volver al inicio</button>
+  `;
+}
+
+function mostrarInicio() {
+  contenido.innerHTML = `
+    <h2>Estado de RutaEntrega</h2>
+    <p>Selecciona un módulo para comenzar.</p>
+  `;
+}
+
+async function mostrarRecorridos() {
+  contenido.innerHTML = `
+    <h2>📍 Recorridos</h2>
+    <p>Cargando entregas...</p>
+  `;
+
+  try {
+    const entregas = await RutaDB.listar("recorridos");
+
+    const pendientes = entregas.filter(e => e.estado === "Pendiente");
+    const totalCobrar = pendientes.reduce(
+      (suma, e) => suma + Number(e.valor || 0), 0
+    );
+
+    contenido.innerHTML = `
+      <h2>📍 Gestión de recorridos</h2>
+
+      <div class="stats">
+        <div class="stat">
+          <span>Entregas pendientes</span>
+          <strong>${pendientes.length}</strong>
+        </div>
+        <div class="stat">
+          <span>Dinero por cobrar</span>
+          <strong>${formatoDinero(totalCobrar)}</strong>
+        </div>
+      </div>
+
+      <div style="margin-top:18px">
+        <button class="full" onclick="formularioEntrega()">
+          + Registrar nueva entrega
+        </button>
+      </div>
+
+      <h2 style="margin-top:22px">Mis entregas</h2>
+
+      <input id="buscarEntrega"
+        placeholder="Buscar por cliente o dirección">
+
+      <select id="filtroEstado">
+        <option value="Todas">Todas las entregas</option>
+        <option value="Pendiente">Pendientes</option>
+        <option value="Entregada">Entregadas</option>
+        <option value="No entregada">No entregadas</option>
+      </select>
+
+      <div id="listaEntregas"></div>
+
+      <button class="full secondary"
+        onclick="mostrarInicio()">Volver al inicio</button>
+    `;
+
+    document.getElementById("buscarEntrega").addEventListener(
+      "input", actualizarLista
+    );
+
+    document.getElementById("filtroEstado").addEventListener(
+      "change", actualizarLista
+    );
+
+    actualizarLista();
+
+  } catch (error) {
+    contenido.innerHTML = `
+      <h2>Error al cargar recorridos</h2>
+      <p>${escapar(error.message)}</p>
+    `;
+  }
+}
+
+async function actualizarLista() {
+  const entregas = await RutaDB.listar("recorridos");
+
+  const busqueda = document.getElementById("buscarEntrega")
+    .value.toLowerCase().trim();
+
+  const filtro = document.getElementById("filtroEstado").value;
+
+  const lista = document.getElementById("listaEntregas");
+
+  const filtradas = entregas.filter(e => {
+    const coincideTexto =
+      (e.cliente || "").toLowerCase().includes(busqueda) ||
+      (e.direccion || "").toLowerCase().includes(busqueda);
+
+    const coincideEstado =
+      filtro === "Todas" || e.estado === filtro;
+
+    return coincideTexto && coincideEstado;
+  });
+
+  if (filtradas.length === 0) {
+    lista.innerHTML = `
+      <p class="muted">No hay entregas para mostrar.</p>
+    `;
+    return;
+  }
+
+  lista.innerHTML = filtradas.map(e => {
+    const clase = e.estado === "Entregada"
+      ? "entregada"
+      : e.estado === "No entregada"
+      ? "no-entregada"
+      : "";
+
+    const destino = encodeURIComponent(
+      `${e.direccion}, ${e.municipio}, Colombia`
+    );
+
+    return `
+      <div class="delivery">
+        <h3>${escapar(e.cliente)}</h3>
+
+        <span class="status ${clase}">
+          ${escapar(e.estado)}
+        </span>
+
+        <p><b>Dirección:</b> ${escapar(e.direccion)}</p>
+        <p><b>Municipio:</b> ${escapar(e.municipio)}</p>
+        <p><b>Teléfono:</b> ${escapar(e.telefono || "No registrado")}</p>
+        <p><b>Por cobrar:</b> ${formatoDinero(e.valor)}</p>
+        <p><b>Observaciones:</b> ${escapar(e.observaciones || "Ninguna")}</p>
+
+        <div class="actions">
+          <button onclick="editarEntrega('${escapar(e.id)}')">
+            Editar
+          </button>
+
+          <button class="success"
+            onclick="cambiarEstado('${escapar(e.id)}','Entregada')">
+            Entregada
+          </button>
+
+          <button class="secondary"
+            onclick="cambiarEstado('${escapar(e.id)}','No entregada')">
+            No entregada
+          </button>
+        </div>
+
+        <div class="actions">
+          <a class="link-button"
+            href="https://www.google.com/maps/search/?api=1&query=${destino}"
+            target="_blank" rel="noopener">
+            Google Maps
+          </a>
+
+          <a class="link-button"
+            href="https://waze.com/ul?q=${destino}&navigate=yes"
+            target="_blank" rel="noopener">
+            Waze
+          </a>
+
+          <button class="danger"
+            onclick="eliminarEntrega('${escapar(e.id)}')">
+            Eliminar
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function formularioEntrega(entrega = null) {
+  const e = entrega || {};
+
+  contenido.innerHTML = `
+    <h2>${entrega ? "Editar entrega" : "Registrar nueva entrega"}</h2>
+
+    <form id="formEntrega">
+
+      <label>Nombre del cliente *</label>
+      <input name="cliente" required
+        value="${escapar(e.cliente || "")}"
+        placeholder="Nombre completo">
+
+      <label>Dirección completa *</label>
+      <input name="direccion" required
+        value="${escapar(e.direccion || "")}"
+        placeholder="Ej. Carrera 45 # 30-20">
+
+      <label>Municipio *</label>
+      <select name="municipio" required>
+        ${[
+          "Medellín","Bello","Envigado","Sabaneta",
+          "Itagüí","La Estrella","Caldas"
+        ].map(m => `
+          <option value="${m}"
+            ${e.municipio === m ? "selected" : ""}>
+            ${m}
+          </option>
+        `).join("")}
+      </select>
+
+      <label>Teléfono del cliente</label>
+      <input name="telefono" type="tel"
+        value="${escapar(e.telefono || "")}"
+        placeholder="Número de contacto">
+
+      <label>Valor a cobrar ($)</label>
+      <input name="valor" type="number" min="0" step="1"
+        value="${escapar(e.valor ?? 0)}">
+
+      <label>Observaciones</label>
+      <textarea name="observaciones"
+        placeholder="Detalles de la entrega">${escapar(e.observaciones || "")}</textarea>
+
+      <label>Estado</label>
+      <select name="estado">
+        ${["Pendiente","Entregada","No entregada"].map(s => `
+          <option value="${s}"
+            ${e.estado === s || (!e.estado && s === "Pendiente") ? "selected" : ""}>
+            ${s}
+          </option>
+        `).join("")}
+      </select>
+
+      <button type="submit" class="full">
+        Guardar entrega
+      </button>
+
+      <button type="button" class="full secondary"
+        style="margin-top:8px"
+        onclick="mostrarRecorridos()">
+        Cancelar
+      </button>
+    </form>
+  `;
+
+  document.getElementById("formEntrega").addEventListener(
+    "submit", async event => {
+      event.preventDefault();
+
+      const datos = new FormData(event.target);
+
+      const registro = {
+        id: e.id || nuevoId(),
+        cliente: datos.get("cliente").trim(),
+        direccion: datos.get("direccion").trim(),
+        municipio: datos.get("municipio"),
+        telefono: datos.get("telefono").trim(),
+        valor: Number(datos.get("valor") || 0),
+        observaciones: datos.get("observaciones").trim(),
+        estado: datos.get("estado"),
+        fecha: e.fecha || new Date().toISOString(),
+        actualizado: new Date().toISOString()
+      };
+
+      try {
+        await RutaDB.guardar("recorridos", registro);
+        alert("Entrega guardada correctamente.");
+        mostrarRecorridos();
+      } catch (error) {
+        alert("Error al guardar: " + error.message);
+      }
+    }
+  );
+}
+
+async function editarEntrega(id) {
+  const entregas = await RutaDB.listar("recorridos");
+  const entrega = entregas.find(e => e.id === id);
+
+  if (entrega) formularioEntrega(entrega);
+}
+
+async function cambiarEstado(id, estado) {
+  const entregas = await RutaDB.listar("recorridos");
+  const entrega = entregas.find(e => e.id === id);
+
+  if (!entrega) return;
+
+  entrega.estado = estado;
+  entrega.actualizado = new Date().toISOString();
+
+  await RutaDB.guardar("recorridos", entrega);
+  mostrarRecorridos();
+}
+
+async function eliminarEntrega(id) {
+  if (!confirm("¿Seguro que deseas eliminar esta entrega?")) return;
+
+  await RutaDB.eliminar("recorridos", id);
+  mostrarRecorridos();
+}
+
+async function guardarPrueba() {
+  try {
+    const dato = document.getElementById("datoPrueba").value;
+
+    if (!dato.trim()) {
+      alert("Escribe primero un dato.");
+      return;
+    }
+
+    await RutaDB.guardar("registros", {
+      id: "prueba-inicial",
+      contenido: dato,
+      fecha: new Date().toISOString()
+    });
+
+    document.getElementById("resultadoDB").textContent =
+      "Información guardada correctamente.";
+
+  } catch (error) {
+    alert("Error al guardar: " + error.message);
+  }
+}
+
+async function leerPrueba() {
+  try {
+    const datos = await RutaDB.listar("registros");
+    const prueba = datos.find(d => d.id === "prueba-inicial");
+
+    document.getElementById("resultadoDB").textContent =
+      prueba ? "Dato recuperado: " + prueba.contenido :
+      "Todavía no hay información guardada.";
+
+  } catch (error) {
+    alert("Error al consultar: " + error.message);
+  }
+}
+
+localStorage.setItem("rutaentrega_version", "2.0");
+
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .catch(error => console.error(error));
+  });
+}
+</script>
+
+</body>
+</html>
