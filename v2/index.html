@@ -111,6 +111,8 @@ function abrirModulo(nombre){
  if(nombre==="Recorridos")return mostrarRecorridos();
  if(nombre==="Diario del conductor")return mostrarDiario();
  if(nombre==="Combustible")return mostrarCombustible();
+ if(nombre==="Vehículo")return mostrarVehiculo();
+
  contenido.innerHTML=`
  <h2>${escapar(nombre)}</h2>
  <p>Este módulo está en desarrollo.</p>
