@@ -536,6 +536,233 @@ async function eliminarTanqueo(id){
 }
 
 // ==========================================
+// MODULO VEHICULO 2.0
+// ==========================================
+
+let vehiculoActual=null;
+
+async function cargarVehiculo(){
+ const registros=await RutaDB.listar("registros");
+ vehiculoActual=registros.find(r=>r.id==="vehiculo-config")||null;
+ return vehiculoActual;
+}
+
+async function guardarVehiculo(){
+ const marca=document.getElementById("vehMarca").value.trim();
+ const modelo=document.getElementById("vehModelo").value.trim();
+ const anio=Number(document.getElementById("vehAnio").value);
+ const placa=document.getElementById("vehPlaca").value.trim().toUpperCase();
+ const kilometraje=Number(document.getElementById("vehKm").value);
+
+ if(!marca||!modelo||!placa||!anio||kilometraje<0){
+  alert("Completa correctamente los datos del vehículo.");
+  return;
+ }
+
+ const registro={
+  id:"vehiculo-config",
+  marca,modelo,anio,placa,kilometraje,
+  actualizado:new Date().toISOString()
+ };
+
+ try{
+  await RutaDB.guardar("registros",registro);
+  alert("Información del vehículo guardada correctamente.");
+  mostrarVehiculo();
+ }catch(error){
+  alert("Error al guardar el vehículo: "+error.message);
+ }
+}
+
+async function mostrarVehiculo(){
+ contenido.innerHTML="<h2>🏍️ Vehículo</h2><p>Cargando información...</p>";
+
+ try{
+  const vehiculo=await cargarVehiculo();
+  const registros=await RutaDB.listar("registros");
+
+  const mantenimientos=registros
+   .filter(r=>String(r.id).startsWith("vehiculo-mantenimiento-"))
+   .sort((a,b)=>b.fecha.localeCompare(a.fecha));
+
+  contenido.innerHTML=`
+   <h2>🏍️ Mi vehículo</h2>
+
+   <div class="card" style="background:#edf3f8">
+    <h3>📋 Datos de la motocicleta</h3>
+
+    <label>Marca</label>
+    <input id="vehMarca" value="${escapar(vehiculo?.marca||"Bajaj")}" placeholder="Ej. Bajaj">
+
+    <label>Modelo</label>
+    <input id="vehModelo" value="${escapar(vehiculo?.modelo||"Pulsar 180 DTS-i")}" placeholder="Modelo de la moto">
+
+    <label>Año</label>
+    <input id="vehAnio" type="number" min="1900" max="2100" value="${escapar(vehiculo?.anio||2008)}">
+
+    <label>Placa</label>
+    <input id="vehPlaca" value="${escapar(vehiculo?.placa||"")}" placeholder="Placa de la moto">
+
+    <label>Kilometraje actual del tablero</label>
+    <input id="vehKm" type="number" min="0" step="0.1" value="${escapar(vehiculo?.kilometraje??0)}">
+
+    <button class="full success" onclick="guardarVehiculo()">💾 Guardar datos del vehículo</button>
+   </div>
+
+   <hr>
+
+   <h3>🔧 Registrar mantenimiento</h3>
+
+   <label>Tipo de mantenimiento</label>
+   <select id="mantTipo">
+    <option value="Cambio de aceite">Cambio de aceite</option>
+    <option value="Frenos">Frenos</option>
+    <option value="Llantas">Llantas</option>
+    <option value="Cadena y transmisión">Cadena y transmisión</option>
+    <option value="Batería">Batería</option>
+    <option value="Bujía">Bujía</option>
+    <option value="Filtro de aire">Filtro de aire</option>
+    <option value="Revisión general">Revisión general</option>
+    <option value="Reparación">Reparación</option>
+    <option value="Otro">Otro</option>
+   </select>
+
+   <label>Fecha del mantenimiento</label>
+   <input id="mantFecha" type="date" value="${new Date().toISOString().slice(0,10)}">
+
+   <label>Kilometraje del mantenimiento</label>
+   <input id="mantKm" type="number" min="0" step="0.1"
+    value="${escapar(vehiculo?.kilometraje??0)}">
+
+   <label>Costo ($)</label>
+   <input id="mantCosto" type="number" min="0" step="100" value="0">
+
+   <label>Descripción del trabajo realizado</label>
+   <textarea id="mantDescripcion" placeholder="Detalles del mantenimiento, repuestos utilizados, etc."></textarea>
+
+   <label>Próximo mantenimiento (kilometraje, opcional)</label>
+   <input id="mantProximoKm" type="number" min="0" step="0.1" placeholder="Ej. 50000">
+
+   <label>Próxima fecha de mantenimiento (opcional)</label>
+   <input id="mantProximaFecha" type="date">
+
+   <button class="full success" onclick="guardarMantenimiento()">＋ Guardar mantenimiento</button>
+
+   <hr>
+
+   <h3>📚 Historial de mantenimiento</h3>
+
+   <div id="listaMantenimientos">
+    ${mantenimientos.length?mantenimientos.map(m=>`
+     <div class="delivery">
+      <h3>🔧 ${escapar(m.tipo)}</h3>
+      <p>📅 Fecha: ${escapar(m.fecha)}</p>
+      <p>🏍️ Kilometraje: ${Number(m.kilometraje).toLocaleString("es-CO")} km</p>
+      <p>💰 Costo: ${formatoDinero(m.costo)}</p>
+      <p>📝 ${escapar(m.descripcion||"Sin descripción")}</p>
+      <p>🔔 Próximo mantenimiento: ${m.proximoKm!==null&&m.proximoKm!==undefined?Number(m.proximoKm).toLocaleString("es-CO")+" km":"No programado"}</p>
+      <p>📆 Próxima fecha: ${escapar(m.proximaFecha||"No programada")}</p>
+      <button class="full danger" onclick="eliminarMantenimiento('${escapar(m.id)}')">🗑️ Eliminar registro</button>
+     </div>
+    `).join(""):'<p class="muted">Todavía no hay mantenimientos registrados.</p>'}
+   </div>
+
+   <button class="full secondary" onclick="mostrarInicio()">Volver al inicio</button>
+  `;
+
+  mostrarAlertasVehiculo(mantenimientos,vehiculo);
+
+ }catch(error){
+  contenido.innerHTML=`
+   <h2>Error en el módulo Vehículo</h2>
+   <p>${escapar(error.message)}</p>
+   <button class="full secondary" onclick="mostrarInicio()">Volver</button>`;
+ }
+}
+
+async function guardarMantenimiento(){
+ const tipo=document.getElementById("mantTipo").value;
+ const fecha=document.getElementById("mantFecha").value;
+ const kilometraje=Number(document.getElementById("mantKm").value);
+ const costo=Number(document.getElementById("mantCosto").value||0);
+ const descripcion=document.getElementById("mantDescripcion").value.trim();
+ const proximoTexto=document.getElementById("mantProximoKm").value.trim();
+ const proximaFecha=document.getElementById("mantProximaFecha").value;
+
+ if(!fecha||kilometraje<0||costo<0){
+  alert("Revisa la fecha, el kilometraje y el costo.");
+  return;
+ }
+
+ if(proximoTexto&&Number(proximoTexto)<kilometraje){
+  alert("El próximo kilometraje debe ser superior al actual.");
+  return;
+ }
+
+ const registro={
+  id:"vehiculo-mantenimiento-"+nuevoId(),
+  tipo,
+  fecha,
+  kilometraje,
+  costo,
+  descripcion,
+  proximoKm:proximoTexto?Number(proximoTexto):null,
+  proximaFecha:proximaFecha||null,
+  creado:new Date().toISOString()
+ };
+
+ try{
+  await RutaDB.guardar("registros",registro);
+  alert("Mantenimiento registrado correctamente.");
+  mostrarVehiculo();
+ }catch(error){
+  alert("Error al guardar mantenimiento: "+error.message);
+ }
+}
+
+function mostrarAlertasVehiculo(mantenimientos,vehiculo){
+ const contenedor=document.getElementById("listaMantenimientos");
+ if(!contenedor)return;
+
+ const kmActual=Number(vehiculo?.kilometraje||0);
+ const hoy=new Date().toISOString().slice(0,10);
+
+ const alertas=mantenimientos.filter(m=>{
+  const alertaKm=m.proximoKm!==null&&m.proximoKm!==undefined&&kmActual>=Number(m.proximoKm);
+  const alertaFecha=m.proximaFecha&&hoy>=m.proximaFecha;
+  return alertaKm||alertaFecha;
+ });
+
+ if(alertas.length){
+  const aviso=document.createElement("div");
+  aviso.className="delivery";
+  aviso.style.border="2px solid #d99b22";
+  aviso.innerHTML=`
+   <h3>⚠️ Mantenimientos pendientes</h3>
+   ${alertas.map(m=>`
+    <p><b>${escapar(m.tipo)}</b>: 
+    ${m.proximoKm!==null&&m.proximoKm!==undefined&&kmActual>=Number(m.proximoKm)?"Kilometraje alcanzado. ":""}
+    ${m.proximaFecha&&hoy>=m.proximaFecha?"Fecha programada alcanzada.":""}</p>
+   `).join("")}
+  `;
+  contenedor.prepend(aviso);
+ }
+}
+
+async function eliminarMantenimiento(id){
+ if(!confirm("¿Deseas eliminar este registro de mantenimiento?"))return;
+
+ try{
+  await RutaDB.eliminar("registros",id);
+  mostrarVehiculo();
+ }catch(error){
+  alert("Error al eliminar: "+error.message);
+ }
+}
+
+// FIN DEL MODULO VEHICULO
+
+// ==========================================
 // PRUEBA DE ALMACENAMIENTO
 // ==========================================
 
