@@ -572,6 +572,450 @@ async function eliminarEntrega(id) {
   }
 }
 
+// ==========================================
+// DIARIO DEL CONDUCTOR - RUTAENTREGA 2.0
+// ==========================================
+
+let diarioActivo = null;
+let diarioIntervalo = null;
+let gpsWatchId = null;
+
+// Calcular tiempo real de trabajo
+function tiempoDiario() {
+  if (!diarioActivo) return 0;
+
+  let tiempo = diarioActivo.tiempoAcumulado || 0;
+
+  if (diarioActivo.estado === "Activo") {
+    tiempo += Date.now() - diarioActivo.inicioTramo;
+  }
+
+  return tiempo;
+}
+
+// Formatear cronómetro
+function formatoTiempo(ms) {
+  const segundos = Math.floor(ms / 1000);
+  const horas = Math.floor(segundos / 3600);
+  const minutos = Math.floor((segundos % 3600) / 60);
+  const resto = segundos % 60;
+
+  return [horas, minutos, resto]
+    .map(n => String(n).padStart(2, "0"))
+    .join(":");
+}
+
+// Mostrar Diario
+async function mostrarDiario() {
+  if (diarioIntervalo) {
+    clearInterval(diarioIntervalo);
+    diarioIntervalo = null;
+  }
+
+  contenido.innerHTML = `
+    <h2>📋 Diario del conductor</h2>
+    <p>Cargando información...</p>
+  `;
+
+  try {
+    const registros = await RutaDB.listar("registros");
+
+    diarioActivo = registros.find(
+      r => r.id === "diario-activo"
+    ) || null;
+
+    if (diarioActivo && diarioActivo.estado === "Activo") {
+      iniciarGPS();
+    }
+
+    renderDiario();
+
+  } catch (error) {
+    contenido.innerHTML = `
+      <h2>Error en el Diario</h2>
+      <p>${escapar(error.message)}</p>
+      <button class="full secondary"
+        onclick="mostrarInicio()">Volver</button>
+    `;
+  }
+}
+
+// Dibujar pantalla del Diario
+async function renderDiario() {
+  const historial = await RutaDB.listar("registros");
+
+  const jornadas = historial
+    .filter(r => r.id.startsWith("diario-jornada-"))
+    .sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio));
+
+  const activo = diarioActivo;
+
+  let panel = "";
+
+  if (!activo) {
+    panel = `
+      <h3>Comenzar jornada</h3>
+
+      <label>Kilometraje inicial del tablero</label>
+      <input id="kmInicial" type="number"
+        min="0" step="0.1" placeholder="Ej. 45820">
+
+      <button class="full success"
+        onclick="iniciarJornada()">
+        ▶ Iniciar jornada
+      </button>
+    `;
+  } else {
+    panel = `
+      <div class="stat">
+        <span>Estado de la jornada</span>
+        <strong>${activo.estado}</strong>
+      </div>
+
+      <div class="stat" style="margin-top:10px">
+        <span>Tiempo trabajado</span>
+        <strong id="relojDiario">
+          ${formatoTiempo(tiempoDiario())}
+        </strong>
+      </div>
+
+      <div class="stats" style="margin-top:10px">
+        <div class="stat">
+          <span>Distancia GPS</span>
+          <strong>${(activo.kmGPS || 0).toFixed(2)} km</strong>
+        </div>
+        <div class="stat">
+          <span>Odómetro inicial</span>
+          <strong>${activo.kmInicial ?? "No registrado"}</strong>
+        </div>
+      </div>
+
+      <label>Kilometraje final del tablero</label>
+      <input id="kmFinal" type="number" min="0"
+        step="0.1" placeholder="Kilometraje final">
+
+      <label>Ingresos de la jornada ($)</label>
+      <input id="ingresosDiario" type="number"
+        min="0" step="1" value="${activo.ingresos || 0}">
+
+      <label>Entregas realizadas</label>
+      <input id="entregasDiario" type="number"
+        min="0" step="1" value="${activo.entregas || 0}">
+
+      ${
+        activo.estado === "Activo"
+        ? `
+          <button class="full secondary"
+            onclick="pausarJornada()">
+            ⏸ Pausar jornada
+          </button>
+        `
+        : `
+          <button class="full success"
+            onclick="reanudarJornada()">
+            ▶ Reanudar jornada
+          </button>
+        `
+      }
+
+      <button class="full danger"
+        style="margin-top:10px"
+        onclick="finalizarJornada()">
+        ■ Finalizar y guardar jornada
+      </button>
+
+      <button class="full secondary"
+        style="margin-top:10px"
+        onclick="actualizarDatosDiario()">
+        Guardar datos actuales
+      </button>
+    `;
+  }
+
+  contenido.innerHTML = `
+    <h2>📋 Diario del conductor</h2>
+
+    <div class="card" style="background:#edf3f8">
+      ${panel}
+    </div>
+
+    <h3>Historial de jornadas</h3>
+
+    <div id="historialDiario">
+      ${
+        jornadas.length
+        ? jornadas.map(j => `
+          <div class="delivery">
+            <b>${new Date(j.fechaInicio).toLocaleDateString("es-CO")}</b>
+            <p>Tiempo: ${formatoTiempo(j.duracion)}</p>
+            <p>Distancia GPS: ${(j.kmGPS || 0).toFixed(2)} km</p>
+            <p>Distancia tablero: ${
+              j.kmManual !== null ? j.kmManual + " km" : "No registrada"
+            }</p>
+            <p>Entregas: ${j.entregas}</p>
+            <p>Ingresos: ${formatoDinero(j.ingresos)}</p>
+          </div>
+        `).join("")
+        : '<p class="muted">Todavía no hay jornadas guardadas.</p>'
+      }
+    </div>
+
+    <button class="full secondary"
+      onclick="mostrarInicio()">Volver al inicio</button>
+  `;
+
+  if (activo && activo.estado === "Activo") {
+    diarioIntervalo = setInterval(() => {
+      const reloj = document.getElementById("relojDiario");
+
+      if (reloj) {
+        reloj.textContent = formatoTiempo(tiempoDiario());
+      }
+    }, 1000);
+  }
+}
+
+// Iniciar jornada
+async function iniciarJornada() {
+  const campo = document.getElementById("kmInicial");
+  const inicial = campo.value.trim();
+
+  if (!inicial || Number(inicial) < 0) {
+    alert("Introduce el kilometraje inicial del tablero.");
+    return;
+  }
+
+  diarioActivo = {
+    id: "diario-activo",
+    estado: "Activo",
+    fechaInicio: new Date().toISOString(),
+    inicioTramo: Date.now(),
+    tiempoAcumulado: 0,
+    kmInicial: Number(inicial),
+    kmGPS: 0,
+    ultimaPosicion: null,
+    ingresos: 0,
+    entregas: 0
+  };
+
+  try {
+    await RutaDB.guardar("registros", diarioActivo);
+    iniciarGPS();
+    renderDiario();
+  } catch (error) {
+    alert("No se pudo iniciar la jornada: " + error.message);
+  }
+}
+
+// Pausar jornada
+async function pausarJornada() {
+  if (!diarioActivo || diarioActivo.estado !== "Activo") return;
+
+  diarioActivo.tiempoAcumulado = tiempoDiario();
+  diarioActivo.estado = "Pausado";
+  diarioActivo.ultimaPosicion = null;
+
+  detenerGPS();
+
+  try {
+    await RutaDB.guardar("registros", diarioActivo);
+
+    clearInterval(diarioIntervalo);
+    diarioIntervalo = null;
+
+    renderDiario();
+  } catch (error) {
+    alert("Error al pausar: " + error.message);
+  }
+}
+
+// Reanudar jornada
+async function reanudarJornada() {
+  if (!diarioActivo || diarioActivo.estado !== "Pausado") return;
+
+  diarioActivo.estado = "Activo";
+  diarioActivo.inicioTramo = Date.now();
+  diarioActivo.ultimaPosicion = null;
+
+  try {
+    await RutaDB.guardar("registros", diarioActivo);
+    iniciarGPS();
+    renderDiario();
+  } catch (error) {
+    alert("Error al reanudar: " + error.message);
+  }
+}
+
+// Activar GPS
+function iniciarGPS() {
+  if (!navigator.geolocation || !diarioActivo) return;
+
+  if (diarioActivo.estado !== "Activo") return;
+
+  if (gpsWatchId !== null) return;
+
+  gpsWatchId = navigator.geolocation.watchPosition(
+    async posicion => {
+      const lat = posicion.coords.latitude;
+      const lon = posicion.coords.longitude;
+      const precision = posicion.coords.accuracy;
+
+      if (precision > 50) return;
+
+      const actual = { lat, lon };
+
+      if (diarioActivo.ultimaPosicion) {
+        const distancia = calcularDistancia(
+          diarioActivo.ultimaPosicion,
+          actual
+        );
+
+        if (distancia > 0 && distancia < 0.5) {
+          diarioActivo.kmGPS =
+            (diarioActivo.kmGPS || 0) + distancia;
+
+          await RutaDB.guardar("registros", diarioActivo);
+
+          const distanciaElemento = contenido.querySelector(
+            ".stats .stat strong"
+          );
+
+          if (distanciaElemento) {
+            distanciaElemento.textContent =
+              diarioActivo.kmGPS.toFixed(2) + " km";
+          }
+        }
+      }
+
+      diarioActivo.ultimaPosicion = actual;
+      await RutaDB.guardar("registros", diarioActivo);
+    },
+    error => {
+      console.warn("GPS:", error.message);
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 3000,
+      timeout: 15000
+    }
+  );
+}
+
+// Calcular distancia entre posiciones GPS
+function calcularDistancia(a, b) {
+  const radio = 6371;
+  const rad = grados => grados * Math.PI / 180;
+
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+
+  const calculo =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.lat)) *
+    Math.cos(rad(b.lat)) *
+    Math.sin(dLon / 2) ** 2;
+
+  return radio * 2 *
+    Math.atan2(Math.sqrt(calculo), Math.sqrt(1 - calculo));
+}
+
+// Detener GPS
+function detenerGPS() {
+  if (gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId = null;
+  }
+}
+
+// Guardar ingresos y entregas
+async function actualizarDatosDiario() {
+  if (!diarioActivo) return;
+
+  diarioActivo.ingresos = Number(
+    document.getElementById("ingresosDiario").value || 0
+  );
+
+  diarioActivo.entregas = Number(
+    document.getElementById("entregasDiario").value || 0
+  );
+
+  try {
+    await RutaDB.guardar("registros", diarioActivo);
+    alert("Datos de la jornada guardados.");
+  } catch (error) {
+    alert("Error al guardar los datos: " + error.message);
+  }
+}
+
+// Finalizar jornada
+async function finalizarJornada() {
+  if (!diarioActivo) return;
+
+  if (!confirm("¿Deseas finalizar y guardar esta jornada?")) return;
+
+  const campoFinal = document.getElementById("kmFinal");
+  const kmFinalTexto = campoFinal.value.trim();
+
+  if (!kmFinalTexto || Number(kmFinalTexto) < diarioActivo.kmInicial) {
+    alert("Introduce un kilometraje final válido, igual o superior al inicial.");
+    return;
+  }
+
+  const duracion = tiempoDiario();
+
+  const kmManual = Number(kmFinalTexto) - diarioActivo.kmInicial;
+
+  const jornada = {
+    ...diarioActivo,
+    id: "diario-jornada-" + nuevoId(),
+    estado: "Finalizada",
+    fechaFin: new Date().toISOString(),
+    duracion,
+    kmManual,
+    ingresos: Number(
+      document.getElementById("ingresosDiario").value || 0
+    ),
+    entregas: Number(
+      document.getElementById("entregasDiario").value || 0
+    )
+  };
+
+  try {
+    detenerGPS();
+
+    if (diarioActivo.estado === "Activo") {
+      jornada.tiempoAcumulado = duracion;
+    }
+
+    await RutaDB.guardar("registros", jornada);
+    await RutaDB.eliminar("registros", "diario-activo");
+
+    clearInterval(diarioIntervalo);
+    diarioIntervalo = null;
+
+    diarioActivo = null;
+
+    alert("Jornada guardada correctamente.");
+    renderDiario();
+
+  } catch (error) {
+    alert("Error al finalizar: " + error.message);
+  }
+}
+
+// Consultar historial
+async function consultarHistorial() {
+  const registros = await RutaDB.listar("registros");
+
+  return registros
+    .filter(r => r.id.startsWith("diario-jornada-"))
+    .sort((a, b) =>
+      b.fechaInicio.localeCompare(a.fechaInicio)
+    );
+}
+
+console.log("Diario del conductor preparado");
+
 async function guardarPrueba() {
   try {
     const dato = document.getElementById("datoPrueba").value;
