@@ -547,32 +547,55 @@ async function cargarVehiculo(){
  return vehiculoActual;
 }
 
+
 async function guardarVehiculo(){
- const marca=document.getElementById("vehMarca").value.trim();
- const modelo=document.getElementById("vehModelo").value.trim();
- const anio=Number(document.getElementById("vehAnio").value);
- const placa=document.getElementById("vehPlaca").value.trim().toUpperCase();
- const kilometraje=Number(document.getElementById("vehKm").value);
 
- if(!marca||!modelo||!placa||!anio||kilometraje<0){
-  alert("Completa correctamente los datos del vehículo.");
-  return;
- }
+  const marca = document.getElementById("vehMarca").value.trim();
+  const modelo = document.getElementById("vehModelo").value.trim();
+  const anio = Number(document.getElementById("vehAnio").value);
+  const placa = document.getElementById("vehPlaca").value.trim().toUpperCase();
+  const kilometrajeTexto = document.getElementById("vehKm").value.trim();
+  const kilometraje = Number(kilometrajeTexto);
 
- const registro={
-  id:"vehiculo-config",
-  marca,modelo,anio,placa,kilometraje,
-  actualizado:new Date().toISOString()
- };
+  if(!marca || !modelo || !placa || kilometrajeTexto === ""){
+    alert("Completa todos los datos del vehículo.");
+    return;
+  }
 
- try{
-  await RutaDB.guardar("registros",registro);
-  alert("Información del vehículo guardada correctamente.");
+  if(!Number.isInteger(anio) || anio < 1900 || anio > new Date().getFullYear() + 1){
+    alert("Ingresa un año válido.");
+    return;
+  }
+
+  if(!Number.isFinite(kilometraje) || kilometraje < 0){
+    alert("El kilometraje debe ser un número válido y no puede ser negativo.");
+    return;
+  }
+
+  const vehiculoAnterior = await cargarVehiculo();
+
+  if(vehiculoAnterior && kilometraje < Number(vehiculoAnterior.kilometraje || 0)){
+    alert("El nuevo kilometraje no puede ser inferior al kilometraje que ya está guardado.");
+    return;
+  }
+
+  const registro = {
+    id: "vehiculo-config",
+    marca,
+    modelo,
+    anio,
+    placa,
+    kilometraje
+  };
+
+  await RutaDB.guardar("registros", registro);
+
+  vehiculoActual = registro;
+
+  alert("Datos del vehículo guardados correctamente.");
   mostrarVehiculo();
- }catch(error){
-  alert("Error al guardar el vehículo: "+error.message);
- }
 }
+
 
 async function mostrarVehiculo(){
  contenido.innerHTML="<h2>🏍️ Vehículo</h2><p>Cargando información...</p>";
@@ -680,44 +703,83 @@ async function mostrarVehiculo(){
  }
 }
 
+
 async function guardarMantenimiento(){
- const tipo=document.getElementById("mantTipo").value;
- const fecha=document.getElementById("mantFecha").value;
- const kilometraje=Number(document.getElementById("mantKm").value);
- const costo=Number(document.getElementById("mantCosto").value||0);
- const descripcion=document.getElementById("mantDescripcion").value.trim();
- const proximoTexto=document.getElementById("mantProximoKm").value.trim();
- const proximaFecha=document.getElementById("mantProximaFecha").value;
 
- if(!fecha||kilometraje<0||costo<0){
-  alert("Revisa la fecha, el kilometraje y el costo.");
-  return;
- }
+  const vehiculo = await cargarVehiculo();
 
- if(proximoTexto&&Number(proximoTexto)<kilometraje){
-  alert("El próximo kilometraje debe ser superior al actual.");
-  return;
- }
+  if(!vehiculo){
+    alert("Primero debes guardar los datos de tu vehículo.");
+    return;
+  }
 
- const registro={
-  id:"vehiculo-mantenimiento-"+nuevoId(),
-  tipo,
-  fecha,
-  kilometraje,
-  costo,
-  descripcion,
-  proximoKm:proximoTexto?Number(proximoTexto):null,
-  proximaFecha:proximaFecha||null,
-  creado:new Date().toISOString()
- };
+  const tipo = document.getElementById("mantTipo").value;
+  const fecha = document.getElementById("mantFecha").value;
+  const kmTexto = document.getElementById("mantKm").value.trim();
+  const costoTexto = document.getElementById("mantCosto").value.trim();
+  const descripcion = document.getElementById("mantDescripcion").value.trim();
+  const proximoKmTexto = document.getElementById("mantProximoKm").value.trim();
+  const proximaFecha = document.getElementById("mantProximaFecha").value;
 
- try{
-  await RutaDB.guardar("registros",registro);
+  const kilometraje = Number(kmTexto);
+  const costo = Number(costoTexto);
+  const proximoKm = proximoKmTexto === "" ? null : Number(proximoKmTexto);
+
+  if(!tipo || !fecha || kmTexto === "" || costoTexto === ""){
+    alert("Completa el tipo, fecha, kilometraje y costo del mantenimiento.");
+    return;
+  }
+
+  if(!Number.isFinite(kilometraje) || kilometraje < 0){
+    alert("Ingresa un kilometraje válido.");
+    return;
+  }
+
+  if(kilometraje > Number(vehiculo.kilometraje || 0)){
+    alert("El kilometraje del mantenimiento no puede superar el odómetro actual de la moto.");
+    return;
+  }
+
+  if(!Number.isFinite(costo) || costo < 0){
+    alert("Ingresa un costo válido, sin valores negativos.");
+    return;
+  }
+
+  const hoy = new Date().toISOString().slice(0,10);
+
+  if(fecha > hoy){
+    alert("La fecha del mantenimiento no puede ser futura.");
+    return;
+  }
+
+  if(proximoKmTexto !== ""){
+    if(!Number.isFinite(proximoKm) || proximoKm <= kilometraje){
+      alert("El próximo kilometraje debe ser superior al kilometraje del mantenimiento.");
+      return;
+    }
+  }
+
+  if(proximaFecha && proximaFecha <= fecha){
+    alert("La próxima fecha debe ser posterior a la fecha del mantenimiento.");
+    return;
+  }
+
+  const registro = {
+    id: "vehiculo-mantenimiento-" + nuevoId(),
+    tipo,
+    fecha,
+    kilometraje,
+    costo,
+    descripcion,
+    proximoKm,
+    proximaFecha: proximaFecha || ""
+  };
+
+  await RutaDB.guardar("registros", registro);
+
   alert("Mantenimiento registrado correctamente.");
+
   mostrarVehiculo();
- }catch(error){
-  alert("Error al guardar mantenimiento: "+error.message);
- }
 }
 
 function mostrarAlertasVehiculo(mantenimientos,vehiculo){
