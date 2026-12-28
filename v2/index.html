@@ -243,6 +243,11 @@ function abrirModulo(nombre) {
     return;
   }
 
+  if (nombre === "Diario del conductor") {
+    mostrarDiario();
+    return;
+  }
+
   contenido.innerHTML = `
     <h2>${escapar(nombre)}</h2>
     <p>Este módulo está en desarrollo.</p>
