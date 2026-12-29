@@ -394,7 +394,209 @@ async function finalizarJornada(){
   clearInterval(diarioIntervalo);diarioIntervalo=null;diarioActivo=null;
   alert("Jornada guardada correctamente.");renderDiario();
  }catch(error){alert("Error al finalizar: "+error.message);}
+} 
+
+// ==========================================
+// DOCUMENTOS
+// ==========================================
+
+async function mostrarDocumentos(){
+ contenido.innerHTML="<h2>📁 Documentos</h2><p>Cargando documentos...</p>";
+
+ try{
+  const documentos=await RutaDB.listar("documentos");
+
+  const lista=documentos.map(d=>{
+   const vencimiento=d.vencimiento
+    ?new Date(d.vencimiento+"T00:00:00")
+    :null;
+
+   const hoy=new Date();
+   hoy.setHours(0,0,0,0);
+
+   let estado="Sin fecha de vencimiento";
+   let clase="";
+
+   if(vencimiento){
+    const dias=Math.ceil((vencimiento-hoy)/86400000);
+
+    if(dias<0){
+     estado="⚠️ Vencido";
+     clase="no-entregada";
+    }else if(dias<=30){
+     estado="⚠️ Vence pronto";
+     clase="";
+    }else{
+     estado="✓ Vigente";
+     clase="entregada";
+    }
+   }
+
+   return `<div class="delivery">
+    <h3>📄 ${escapar(d.tipo)}</h3>
+    <p><b>Descripción:</b> ${escapar(d.nombre)}</p>
+    <p><b>Archivo:</b> ${escapar(d.archivoNombre)}</p>
+    <p><b>Vencimiento:</b> ${d.vencimiento?escapar(d.vencimiento):"No registrado"}</p>
+    <p><span class="status ${clase}">${estado}</span></p>
+    <p><b>Observaciones:</b> ${escapar(d.observaciones||"Ninguna")}</p>
+    <div class="actions">
+     <button onclick="descargarDocumento('${escapar(d.id)}')">📥 Abrir archivo</button>
+     <button class="danger" onclick="eliminarDocumento('${escapar(d.id)}')">🗑️ Eliminar</button>
+    </div>
+   </div>`;
+  }).join("");
+
+  contenido.innerHTML=`
+   <h2>📁 Documentos</h2>
+   <p>Guarda y consulta tus documentos importantes.</p>
+
+   <div class="stats">
+    <div class="stat">
+     <span>Documentos guardados</span>
+     <strong>${documentos.length}</strong>
+    </div>
+    <div class="stat">
+     <span>Almacenamiento</span>
+     <strong>Local</strong>
+    </div>
+   </div>
+
+   <button class="full" style="margin-top:15px"
+    onclick="formularioDocumento()">＋ Agregar documento</button>
+
+   <h3 style="margin-top:22px">Mis documentos</h3>
+
+   ${lista||'<p class="muted">Todavía no hay documentos guardados.</p>'}
+
+   <button class="full secondary" onclick="mostrarInicio()">Volver al inicio</button>
+  `;
+
+ }catch(error){
+  contenido.innerHTML=`<h2>Error al cargar documentos</h2>
+   <p>${escapar(error.message)}</p>
+   <button class="full secondary" onclick="mostrarInicio()">Volver</button>`;
+ }
 }
+
+function formularioDocumento(){
+ contenido.innerHTML=`
+  <h2>＋ Agregar documento</h2>
+
+  <form id="formDocumento">
+
+   <label>Tipo de documento *</label>
+   <select name="tipo" required>
+    <option value="SOAT">SOAT</option>
+    <option value="Revisión técnico-mecánica">Revisión técnico-mecánica</option>
+    <option value="Licencia de conducción">Licencia de conducción</option>
+    <option value="Licencia de tránsito">Licencia de tránsito</option>
+    <option value="Otro">Otro documento</option>
+   </select>
+
+   <label>Nombre o descripción *</label>
+   <input name="nombre" required placeholder="Ej. SOAT vigente">
+
+   <label>Fecha de vencimiento</label>
+   <input name="vencimiento" type="date">
+
+   <label>Archivo PDF o imagen *</label>
+   <input name="archivo" type="file"
+    accept=".pdf,image/*" required>
+
+   <label>Observaciones</label>
+   <textarea name="observaciones"
+    placeholder="Información adicional"></textarea>
+
+   <button type="submit" class="full">💾 Guardar documento</button>
+
+   <button type="button" class="full secondary"
+    style="margin-top:8px" onclick="mostrarDocumentos()">
+    Cancelar
+   </button>
+
+  </form>
+ `;
+
+ document.getElementById("formDocumento")
+ .addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const datos=new FormData(event.target);
+  const archivo=datos.get("archivo");
+
+  if(!archivo||!archivo.size){
+   alert("Selecciona un archivo.");
+   return;
+  }
+
+  if(datos.get("vencimiento")){
+   const fecha=new Date(datos.get("vencimiento")+"T00:00:00");
+   const hoy=new Date();
+   hoy.setHours(0,0,0,0);
+
+   if(fecha<hoy){
+    if(!confirm("La fecha de vencimiento ya pasó. ¿Deseas guardar el documento?"))return;
+   }
+  }
+
+  const documento={
+   id:"documento-"+nuevoId(),
+   tipo:datos.get("tipo"),
+   nombre:datos.get("nombre").trim(),
+   vencimiento:datos.get("vencimiento"),
+   observaciones:datos.get("observaciones").trim(),
+   archivoNombre:archivo.name,
+   archivoTipo:archivo.type||"application/octet-stream",
+   archivo:archivo,
+   fechaRegistro:new Date().toISOString()
+  };
+
+  try{
+   await RutaDB.guardar("documentos",documento);
+   alert("Documento guardado correctamente.");
+   mostrarDocumentos();
+  }catch(error){
+   alert("Error al guardar documento: "+error.message);
+  }
+ });
+}
+
+async function descargarDocumento(id){
+ try{
+  const documentos=await RutaDB.listar("documentos");
+  const documento=documentos.find(d=>d.id===id);
+
+  if(!documento||!documento.archivo){
+   alert("No se encontró el archivo.");
+   return;
+  }
+
+  const url=URL.createObjectURL(documento.archivo);
+  const enlace=document.createElement("a");
+
+  enlace.href=url;
+  enlace.download=documento.archivoNombre;
+  enlace.target="_blank";
+  enlace.click();
+
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+ }catch(error){
+  alert("Error al abrir documento: "+error.message);
+ }
+}
+
+async function eliminarDocumento(id){
+ if(!confirm("¿Seguro que deseas eliminar este documento?"))return;
+
+ try{
+  await RutaDB.eliminar("documentos",id);
+  mostrarDocumentos();
+ }catch(error){
+  alert("Error al eliminar documento: "+error.message);
+ }
+}
+
 // ==========================================
 // PRUEBA DE ALMACENAMIENTO
 // ==========================================
