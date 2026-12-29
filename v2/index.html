@@ -69,8 +69,6 @@ hr{border:0;border-top:1px solid #e1e7ed;margin:18px 0}
   <div class="menu">
     <button onclick="abrirModulo('Recorridos')"><span>📍</span>Recorridos</button>
     <button onclick="abrirModulo('Diario del conductor')"><span>📋</span>Diario</button>
-    <button onclick="abrirModulo('Combustible')"><span>⛽</span>Combustible</button>
-    <button onclick="abrirModulo('Vehículo')"><span>🏍️</span>Vehículo</button>
     <button onclick="abrirModulo('Documentos')"><span>📁</span>Documentos</button>
     <button onclick="abrirModulo('Sincronización')"><span>☁️</span>Sincronización</button>
     <button onclick="abrirModulo('Configuración')"><span>⚙️</span>Configuración</button>
@@ -110,8 +108,9 @@ function nuevoId(){return Date.now().toString()+Math.random().toString(36).slice
 function abrirModulo(nombre){
  if(nombre==="Recorridos")return mostrarRecorridos();
  if(nombre==="Diario del conductor")return mostrarDiario();
- if(nombre==="Combustible")return mostrarCombustible();
- if(nombre==="Vehículo")return mostrarVehiculo();
+ if(nombre==="Documentos")return mostrarDocumentos();
+ if(nombre==="Sincronización")return mostrarSincronizacion();
+ if(nombre==="Configuración")return mostrarConfiguracion();
 
  contenido.innerHTML=`
  <h2>${escapar(nombre)}</h2>
