@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "rutaentrega-v2-cache";
+const CACHE_NAME = "rutaentrega-v2.1-cache";
 
 const ARCHIVOS = [
   "./",
@@ -9,34 +9,63 @@ const ARCHIVOS = [
 
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(ARCHIVOS);
-    })
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(ARCHIVOS);
+      await self.skipWaiting();
+    })()
   );
-
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys
-          .filter(key => key.startsWith("rutaentrega-v2-") && key !== CACHE_NAME)
-          .map(key => caches.delete(key))
-      )
-    )
-  );
+    (async () => {
+      const keys = await caches.keys();
 
-  self.clients.claim();
+      await Promise.all(
+        keys
+          .filter(key =>
+            key.startsWith("rutaentrega-") &&
+            key !== CACHE_NAME
+          )
+          .map(key => caches.delete(key))
+      );
+
+      await self.clients.claim();
+    })()
+  );
 });
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
+  const url = new URL(event.request.url);
+
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      return cached || fetch(event.request);
-    })
+    (async () => {
+      try {
+        const respuesta = await fetch(event.request);
+
+        if (respuesta && respuesta.ok) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(event.request, respuesta.clone());
+        }
+
+        return respuesta;
+
+      } catch (error) {
+        const guardado = await caches.match(event.request);
+
+        if (guardado) return guardado;
+
+        if (event.request.mode === "navigate") {
+          return caches.match("./index.html");
+        }
+
+        return Response.error();
+      }
+    })()
   );
 });
