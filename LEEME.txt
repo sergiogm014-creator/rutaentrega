@@ -1,1 +1,634 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10243a">
+<title>RutaEntrega 2.0</title>
+<link rel="manifest" href="./manifest.webmanifest">
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f4f8;color:#172b40}
+header{background:#10243a;color:white;padding:20px}
+header h1{margin:0;font-size:25px}
+header p{color:#b9c9d9;margin-bottom:0}
+main{padding:15px;max-width:850px;margin:auto}
+.card{background:white;border-radius:14px;padding:17px;margin-bottom:15px;box-shadow:0 2px 8px #00000010}
+h2{font-size:19px;margin-top:0}
+h3{font-size:16px}
+button,.link-button{background:#1769aa;color:white;border:0;padding:12px;border-radius:9px;font-size:14px;cursor:pointer;text-decoration:none;display:inline-block}
+button:active{opacity:.8}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.menu button{min-height:66px;font-size:15px;font-weight:bold;background:#eaf1f8;color:#173b5b;border:1px solid #d7e2ed}
+.menu button span{display:block;font-size:23px;margin-bottom:5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ccd5df;border-radius:8px;font-size:15px;margin-top:6px;margin-bottom:13px;background:white;color:#172b40}
+textarea{min-height:75px;resize:vertical}
+label{font-size:14px;font-weight:bold}
+.full{width:100%}
+.secondary{background:#526579}
+.danger{background:#bd3c3c}
+.success{background:#16804a}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#edf3f8;padding:14px;border-radius:9px;min-width:0}
+.stat strong{display:block;font-size:21px;margin-top:5px;overflow-wrap:anywhere}
+.delivery{border:1px solid #dce3eb;border-radius:10px;padding:14px;margin-bottom:12px}
+.delivery h3{margin:0 0 8px}
+.delivery p{margin:6px 0;font-size:14px;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.actions button,.actions a{flex:1;text-align:center}
+.status{display:inline-block;padding:5px 8px;border-radius:6px;font-size:12px;font-weight:bold;background:#fff0c7;color:#805b00}
+.status.entregada{background:#d9f4e3;color:#176c3b}
+.status.no-entregada{background:#fce0e0;color:#a12c2c}
+.muted{color:#718096}
+.section-icon{font-size:23px;margin-right:5px}
+.big-number{font-size:28px;font-weight:bold;color:#1769aa}
+.small-note{font-size:12px;color:#718096;line-height:1.5}
+footer{text-align:center;padding:20px;color:#718096;font-size:13px}
+hr{border:0;border-top:1px solid #e1e7ed;margin:18px 0}
+@media(max-width:380px){.menu{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>🏍️ RutaEntrega 2.0</h1>
+  <p>Gestión inteligente del conductor</p>
+</header>
+
+<main>
+<section class="card">
+  <h2>👋 Panel principal</h2>
+  <p>Bienvenido a RutaEntrega 2.0.</p>
+  <p style="color:#16804a;font-weight:bold">● Almacenamiento local activo</p>
+</section>
+
+<section class="card">
+  <h2>📱 Módulos de trabajo</h2>
+  <div class="menu">
+    <button onclick="abrirModulo('Recorridos')"><span>📍</span>Recorridos</button>
+    <button onclick="abrirModulo('Diario del conductor')"><span>📋</span>Diario</button>
+    <button onclick="abrirModulo('Documentos')"><span>📁</span>Documentos</button>
+    <button onclick="abrirModulo('Sincronización')"><span>☁️</span>Sincronización</button>
+    <button onclick="abrirModulo('Configuración')"><span>⚙️</span>Configuración</button>
+  </div>
+</section>
+
+<section class="card" id="contenido">
+  <h2>🚦 Estado de RutaEntrega</h2>
+  <p>Selecciona un módulo para comenzar.</p>
+</section>
+
+<section class="card">
+  <h2>🧪 Prueba de almacenamiento</h2>
+  <input id="datoPrueba" placeholder="Escribe un dato de prueba">
+  <button class="full" onclick="guardarPrueba()">Guardar información</button>
+  <button class="full secondary" style="margin-top:8px" onclick="leerPrueba()">Consultar información</button>
+  <p id="resultadoDB" class="muted">Esperando prueba...</p>
+</section>
+</main>
+
+<footer>RutaEntrega 2.0 | Versión en desarrollo</footer>
+
+<script src="./db.js"></script>
+<script>
+const contenido=document.getElementById("contenido");
+
+function escapar(valor){
+ return String(valor??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+function formatoDinero(valor){
+ return Number(valor||0).toLocaleString("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0});
+}
+function nuevoId(){return Date.now().toString()+Math.random().toString(36).slice(2);}
+
+function abrirModulo(nombre){
+ if(nombre==="Recorridos")return mostrarRecorridos();
+ if(nombre==="Diario del conductor")return mostrarDiario();
+ if(nombre==="Documentos")return mostrarDocumentos();
+ if(nombre==="Sincronización")return mostrarSincronizacion();
+ if(nombre==="Configuración")return mostrarConfiguracion();
+
+ contenido.innerHTML=`
+ <h2>${escapar(nombre)}</h2>
+ <p>Este módulo está en desarrollo.</p>
+ <button class="full secondary" onclick="mostrarInicio()">Volver al inicio</button>`;
+}
+function mostrarInicio(){
+ detenerGPS();
+ if(diarioIntervalo){clearInterval(diarioIntervalo);diarioIntervalo=null;}
+ contenido.innerHTML=`<h2>🚦 Estado de RutaEntrega</h2><p>Selecciona un módulo para comenzar.</p>`;
+}
+
+// ==========================================
+// RECORRIDOS
+// ==========================================
+
+async function mostrarRecorridos(){
+ contenido.innerHTML="<h2>📍 Recorridos</h2><p>Cargando entregas...</p>";
+ try{
+  const entregas=await RutaDB.listar("recorridos");
+  const pendientes=entregas.filter(e=>e.estado==="Pendiente");
+  const total=pendientes.reduce((s,e)=>s+Number(e.valor||0),0);
+  contenido.innerHTML=`
+  <h2>📍 Gestión de recorridos</h2>
+  <div class="stats">
+   <div class="stat"><span>📦 Entregas pendientes</span><strong>${pendientes.length}</strong></div>
+   <div class="stat"><span>💰 Dinero por cobrar</span><strong>${formatoDinero(total)}</strong></div>
+  </div>
+  <div style="margin-top:18px"><button class="full" onclick="formularioEntrega()">＋ Registrar nueva entrega</button></div>
+  <h2 style="margin-top:22px">Mis entregas</h2>
+  <input id="buscarEntrega" placeholder="Buscar por cliente o dirección">
+  <select id="filtroEstado">
+   <option value="Todas">Todas las entregas</option>
+   <option value="Pendiente">Pendientes</option>
+   <option value="Entregada">Entregadas</option>
+   <option value="No entregada">No entregadas</option>
+  </select>
+  <div id="listaEntregas"></div>
+  <button class="full secondary" onclick="mostrarInicio()">Volver al inicio</button>`;
+  document.getElementById("buscarEntrega").addEventListener("input",actualizarLista);
+  document.getElementById("filtroEstado").addEventListener("change",actualizarLista);
+  actualizarLista();
+ }catch(error){
+  contenido.innerHTML=`<h2>Error al cargar recorridos</h2><p>${escapar(error.message)}</p><button class="full secondary" onclick="mostrarInicio()">Volver</button>`;
+ }
+}
+
+async function actualizarLista(){
+ try{
+  const entregas=await RutaDB.listar("recorridos");
+  const busqueda=document.getElementById("buscarEntrega").value.toLowerCase().trim();
+  const filtro=document.getElementById("filtroEstado").value;
+  const lista=document.getElementById("listaEntregas");
+  const filtradas=entregas.filter(e=>{
+   const texto=(e.cliente||"").toLowerCase().includes(busqueda)||(e.direccion||"").toLowerCase().includes(busqueda);
+   return texto&&(filtro==="Todas"||e.estado===filtro);
+  });
+  if(!filtradas.length){lista.innerHTML='<p class="muted">No hay entregas para mostrar.</p>';return;}
+  lista.innerHTML=filtradas.map(e=>{
+   const clase=e.estado==="Entregada"?"entregada":e.estado==="No entregada"?"no-entregada":"";
+   const destino=encodeURIComponent(`${e.direccion}, ${e.municipio}, Colombia`);
+   return `<div class="delivery">
+    <h3>👤 ${escapar(e.cliente)}</h3>
+    <span class="status ${clase}">${escapar(e.estado)}</span>
+    <p><b>📍 Dirección:</b> ${escapar(e.direccion)}</p>
+    <p><b>Municipio:</b> ${escapar(e.municipio)}</p>
+    <p><b>☎️ Teléfono:</b> ${escapar(e.telefono||"No registrado")}</p>
+    <p><b>💰 Por cobrar:</b> ${formatoDinero(e.valor)}</p>
+    <p><b>📝 Observaciones:</b> ${escapar(e.observaciones||"Ninguna")}</p>
+    <div class="actions">
+     <button onclick="editarEntrega('${escapar(e.id)}')">✏️ Editar</button>
+     <button class="success" onclick="cambiarEstado('${escapar(e.id)}','Entregada')">✓ Entregada</button>
+     <button class="secondary" onclick="cambiarEstado('${escapar(e.id)}','No entregada')">No entregada</button>
+    </div>
+    <div class="actions">
+     <a class="link-button" href="https://www.google.com/maps/search/?api=1&query=${destino}" target="_blank" rel="noopener">Google Maps</a>
+     <a class="link-button" href="https://waze.com/ul?q=${destino}&navigate=yes" target="_blank" rel="noopener">Waze</a>
+     <button class="danger" onclick="eliminarEntrega('${escapar(e.id)}')">🗑️ Eliminar</button>
+    </div>
+   </div>`;
+  }).join("");
+ }catch(error){alert("Error al mostrar entregas: "+error.message);}
+}
+
+function formularioEntrega(entrega=null){
+ const e=entrega||{};
+ contenido.innerHTML=`
+ <h2>${entrega?"✏️ Editar entrega":"＋ Registrar nueva entrega"}</h2>
+ <form id="formEntrega">
+  <label>Nombre del cliente *</label>
+  <input name="cliente" required value="${escapar(e.cliente||"")}" placeholder="Nombre completo">
+  <label>Dirección completa *</label>
+  <input name="direccion" required value="${escapar(e.direccion||"")}" placeholder="Ej. Carrera 45 # 30-20">
+  <label>Municipio *</label>
+  <select name="municipio" required>
+   ${["Medellín","Bello","Envigado","Sabaneta","Itagüí","La Estrella","Caldas"].map(m=>`<option value="${m}" ${e.municipio===m?"selected":""}>${m}</option>`).join("")}
+  </select>
+  <label>Teléfono</label>
+  <input name="telefono" type="tel" value="${escapar(e.telefono||"")}" placeholder="Número de contacto">
+  <label>Valor a cobrar ($)</label>
+  <input name="valor" type="number" min="0" step="1" value="${escapar(e.valor??0)}">
+  <label>Observaciones</label>
+  <textarea name="observaciones">${escapar(e.observaciones||"")}</textarea>
+  <label>Estado</label>
+  <select name="estado">
+   ${["Pendiente","Entregada","No entregada"].map(s=>`<option value="${s}" ${e.estado===s||(!e.estado&&s==="Pendiente")?"selected":""}>${s}</option>`).join("")}
+  </select>
+  <button type="submit" class="full">💾 Guardar entrega</button>
+  <button type="button" class="full secondary" style="margin-top:8px" onclick="mostrarRecorridos()">Cancelar</button>
+ </form>`;
+ document.getElementById("formEntrega").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const d=new FormData(event.target);
+  const registro={
+   id:e.id||nuevoId(),cliente:d.get("cliente").trim(),direccion:d.get("direccion").trim(),
+   municipio:d.get("municipio"),telefono:d.get("telefono").trim(),
+   valor:Number(d.get("valor")||0),observaciones:d.get("observaciones").trim(),
+   estado:d.get("estado"),fecha:e.fecha||new Date().toISOString(),actualizado:new Date().toISOString()
+  };
+  try{await RutaDB.guardar("recorridos",registro);alert("Entrega guardada correctamente.");mostrarRecorridos();}
+  catch(error){alert("Error al guardar: "+error.message);}
+ });
+}
+async function editarEntrega(id){
+ const entregas=await RutaDB.listar("recorridos");
+ const e=entregas.find(x=>x.id===id);
+ if(e)formularioEntrega(e);
+}
+async function cambiarEstado(id,estado){
+ const entregas=await RutaDB.listar("recorridos");
+ const e=entregas.find(x=>x.id===id);
+ if(!e)return;
+ e.estado=estado;e.actualizado=new Date().toISOString();
+ await RutaDB.guardar("recorridos",e);mostrarRecorridos();
+}
+async function eliminarEntrega(id){
+ if(!confirm("¿Seguro que deseas eliminar esta entrega?"))return;
+ await RutaDB.eliminar("recorridos",id);mostrarRecorridos();
+}
+
+// ==========================================
+// DIARIO DEL CONDUCTOR
+// ==========================================
+
+let diarioActivo=null,diarioIntervalo=null,gpsWatchId=null;
+
+function tiempoDiario(){
+ if(!diarioActivo)return 0;
+ let t=diarioActivo.tiempoAcumulado||0;
+ if(diarioActivo.estado==="Activo")t+=Date.now()-diarioActivo.inicioTramo;
+ return t;
+}
+function formatoTiempo(ms){
+ const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;
+ return [h,m,r].map(n=>String(n).padStart(2,"0")).join(":");
+}
+async function mostrarDiario(){
+ if(diarioIntervalo){clearInterval(diarioIntervalo);diarioIntervalo=null;}
+ contenido.innerHTML="<h2>📋 Diario del conductor</h2><p>Cargando información...</p>";
+ try{
+  const registros=await RutaDB.listar("registros");
+  diarioActivo=registros.find(r=>r.id==="diario-activo")||null;
+  if(diarioActivo&&diarioActivo.estado==="Activo")iniciarGPS();
+  renderDiario();
+ }catch(error){contenido.innerHTML=`<h2>Error en el Diario</h2><p>${escapar(error.message)}</p><button class="full secondary" onclick="mostrarInicio()">Volver</button>`;}
+}
+async function renderDiario(){
+ const historial=await RutaDB.listar("registros");
+ const jornadas=historial.filter(r=>String(r.id).startsWith("diario-jornada-")).sort((a,b)=>b.fechaInicio.localeCompare(a.fechaInicio));
+ const activo=diarioActivo;
+ let panel="";
+ if(!activo){
+  panel=`<h3>▶ Comenzar jornada</h3>
+   <label>Kilometraje inicial del tablero</label>
+   <input id="kmInicial" type="number" min="0" step="0.1" placeholder="Ej. 45820">
+   <button class="full success" onclick="iniciarJornada()">▶ Iniciar jornada</button>`;
+ }else{
+  panel=`<div class="stat"><span>Estado de la jornada</span><strong>${escapar(activo.estado)}</strong></div>
+   <div class="stat" style="margin-top:10px"><span>⏱️ Tiempo trabajado</span><strong id="relojDiario">${formatoTiempo(tiempoDiario())}</strong></div>
+   <div class="stats" style="margin-top:10px">
+    <div class="stat"><span>📍 Distancia GPS</span><strong id="distanciaGPS">${(activo.kmGPS||0).toFixed(2)} km</strong></div>
+    <div class="stat"><span>🏍️ Odómetro inicial</span><strong>${activo.kmInicial??"No registrado"}</strong></div>
+   </div>
+   <label>Kilometraje final del tablero</label>
+   <input id="kmFinal" type="number" min="0" step="0.1" placeholder="Kilometraje final">
+   <label>Ingresos de la jornada ($)</label>
+   <input id="ingresosDiario" type="number" min="0" step="1" value="${activo.ingresos||0}">
+   <label>Entregas realizadas</label>
+   <input id="entregasDiario" type="number" min="0" step="1" value="${activo.entregas||0}">
+   ${activo.estado==="Activo"
+    ?'<button class="full secondary" onclick="pausarJornada()">⏸ Pausar jornada</button>'
+    :'<button class="full success" onclick="reanudarJornada()">▶ Reanudar jornada</button>'}
+   <button class="full danger" style="margin-top:10px" onclick="finalizarJornada()">■ Finalizar y guardar jornada</button>
+   <button class="full secondary" style="margin-top:10px" onclick="actualizarDatosDiario()">💾 Guardar datos actuales</button>`;
+ }
+ contenido.innerHTML=`
+  <h2>📋 Diario del conductor</h2>
+  <div class="card" style="background:#edf3f8">${panel}</div>
+  <h3>📚 Historial de jornadas</h3>
+  <div id="historialDiario">
+   ${jornadas.length?jornadas.map(j=>`<div class="delivery">
+    <b>📅 ${new Date(j.fechaInicio).toLocaleDateString("es-CO")}</b>
+    <p>⏱️ Tiempo: ${formatoTiempo(j.duracion||0)}</p>
+    <p>📍 Distancia GPS: ${(j.kmGPS||0).toFixed(2)} km</p>
+    <p>🏍️ Distancia tablero: ${j.kmManual!==null&&j.kmManual!==undefined?j.kmManual+" km":"No registrada"}</p>
+    <p>📦 Entregas: ${j.entregas||0}</p>
+    <p>💰 Ingresos: ${formatoDinero(j.ingresos)}</p>
+   </div>`).join(""):'<p class="muted">Todavía no hay jornadas guardadas.</p>'}
+  </div>
+  <button class="full secondary" onclick="mostrarInicio()">Volver al inicio</button>`;
+ if(activo&&activo.estado==="Activo"){
+  diarioIntervalo=setInterval(()=>{
+   const reloj=document.getElementById("relojDiario");
+   if(reloj)reloj.textContent=formatoTiempo(tiempoDiario());
+  },1000);
+ }
+}
+async function iniciarJornada(){
+ const inicial=document.getElementById("kmInicial").value.trim();
+ if(!inicial||Number(inicial)<0){alert("Introduce el kilometraje inicial del tablero.");return;}
+ diarioActivo={id:"diario-activo",estado:"Activo",fechaInicio:new Date().toISOString(),inicioTramo:Date.now(),tiempoAcumulado:0,kmInicial:Number(inicial),kmGPS:0,ultimaPosicion:null,ingresos:0,entregas:0};
+ try{await RutaDB.guardar("registros",diarioActivo);iniciarGPS();renderDiario();}
+ catch(error){alert("No se pudo iniciar la jornada: "+error.message);}
+}
+async function pausarJornada(){
+ if(!diarioActivo||diarioActivo.estado!=="Activo")return;
+ diarioActivo.tiempoAcumulado=tiempoDiario();diarioActivo.estado="Pausado";diarioActivo.ultimaPosicion=null;
+ detenerGPS();
+ try{await RutaDB.guardar("registros",diarioActivo);clearInterval(diarioIntervalo);diarioIntervalo=null;renderDiario();}
+ catch(error){alert("Error al pausar: "+error.message);}
+}
+async function reanudarJornada(){
+ if(!diarioActivo||diarioActivo.estado!=="Pausado")return;
+ diarioActivo.estado="Activo";diarioActivo.inicioTramo=Date.now();diarioActivo.ultimaPosicion=null;
+ try{await RutaDB.guardar("registros",diarioActivo);iniciarGPS();renderDiario();}
+ catch(error){alert("Error al reanudar: "+error.message);}
+}
+function iniciarGPS(){
+ if(!navigator.geolocation||!diarioActivo||diarioActivo.estado!=="Activo"||gpsWatchId!==null)return;
+ gpsWatchId=navigator.geolocation.watchPosition(async posicion=>{
+  const actual={lat:posicion.coords.latitude,lon:posicion.coords.longitude};
+  if(posicion.coords.accuracy>50)return;
+  if(diarioActivo.ultimaPosicion){
+   const distancia=calcularDistancia(diarioActivo.ultimaPosicion,actual);
+   if(distancia>0&&distancia<0.5){
+    diarioActivo.kmGPS=(diarioActivo.kmGPS||0)+distancia;
+    const elemento=document.getElementById("distanciaGPS");
+    if(elemento)elemento.textContent=diarioActivo.kmGPS.toFixed(2)+" km";
+   }
+  }
+  diarioActivo.ultimaPosicion=actual;
+  try{await RutaDB.guardar("registros",diarioActivo);}catch(e){console.warn(e);}
+ },error=>console.warn("GPS:",error.message),{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+}
+function calcularDistancia(a,b){
+ const radio=6371,rad=n=>n*Math.PI/180;
+ const dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);
+ const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+ return radio*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function detenerGPS(){
+ if(gpsWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;}
+}
+async function actualizarDatosDiario(){
+ if(!diarioActivo)return;
+ diarioActivo.ingresos=Number(document.getElementById("ingresosDiario").value||0);
+ diarioActivo.entregas=Number(document.getElementById("entregasDiario").value||0);
+ try{await RutaDB.guardar("registros",diarioActivo);alert("Datos de la jornada guardados.");}
+ catch(error){alert("Error al guardar: "+error.message);}
+}
+async function finalizarJornada(){
+ if(!diarioActivo||!confirm("¿Deseas finalizar y guardar esta jornada?"))return;
+ const texto=document.getElementById("kmFinal").value.trim();
+ if(!texto||Number(texto)<diarioActivo.kmInicial){alert("Introduce un kilometraje final válido, igual o superior al inicial.");return;}
+ const duracion=tiempoDiario(),kmManual=Number(texto)-diarioActivo.kmInicial;
+ const jornada={...diarioActivo,id:"diario-jornada-"+nuevoId(),estado:"Finalizada",fechaFin:new Date().toISOString(),duracion,kmManual,ingresos:Number(document.getElementById("ingresosDiario").value||0),entregas:Number(document.getElementById("entregasDiario").value||0)};
+ try{
+  detenerGPS();jornada.tiempoAcumulado=duracion;
+  await RutaDB.guardar("registros",jornada);
+  await RutaDB.eliminar("registros","diario-activo");
+  clearInterval(diarioIntervalo);diarioIntervalo=null;diarioActivo=null;
+  alert("Jornada guardada correctamente.");renderDiario();
+ }catch(error){alert("Error al finalizar: "+error.message);}
+} 
+
+// ==========================================
+// DOCUMENTOS
+// ==========================================
+
+async function mostrarDocumentos(){
+ contenido.innerHTML="<h2>📁 Documentos</h2><p>Cargando documentos...</p>";
+
+ try{
+  const documentos=await RutaDB.listar("documentos");
+
+  const lista=documentos.map(d=>{
+   const vencimiento=d.vencimiento
+    ?new Date(d.vencimiento+"T00:00:00")
+    :null;
+
+   const hoy=new Date();
+   hoy.setHours(0,0,0,0);
+
+   let estado="Sin fecha de vencimiento";
+   let clase="";
+
+   if(vencimiento){
+    const dias=Math.ceil((vencimiento-hoy)/86400000);
+
+    if(dias<0){
+     estado="⚠️ Vencido";
+     clase="no-entregada";
+    }else if(dias<=30){
+     estado="⚠️ Vence pronto";
+     clase="";
+    }else{
+     estado="✓ Vigente";
+     clase="entregada";
+    }
+   }
+
+   return `<div class="delivery">
+    <h3>📄 ${escapar(d.tipo)}</h3>
+    <p><b>Descripción:</b> ${escapar(d.nombre)}</p>
+    <p><b>Archivo:</b> ${escapar(d.archivoNombre)}</p>
+    <p><b>Vencimiento:</b> ${d.vencimiento?escapar(d.vencimiento):"No registrado"}</p>
+    <p><span class="status ${clase}">${estado}</span></p>
+    <p><b>Observaciones:</b> ${escapar(d.observaciones||"Ninguna")}</p>
+    <div class="actions">
+     <button onclick="descargarDocumento('${escapar(d.id)}')">📥 Abrir archivo</button>
+     <button class="danger" onclick="eliminarDocumento('${escapar(d.id)}')">🗑️ Eliminar</button>
+    </div>
+   </div>`;
+  }).join("");
+
+  contenido.innerHTML=`
+   <h2>📁 Documentos</h2>
+   <p>Guarda y consulta tus documentos importantes.</p>
+
+   <div class="stats">
+    <div class="stat">
+     <span>Documentos guardados</span>
+     <strong>${documentos.length}</strong>
+    </div>
+    <div class="stat">
+     <span>Almacenamiento</span>
+     <strong>Local</strong>
+    </div>
+   </div>
+
+   <button class="full" style="margin-top:15px"
+    onclick="formularioDocumento()">＋ Agregar documento</button>
+
+   <h3 style="margin-top:22px">Mis documentos</h3>
+
+   ${lista||'<p class="muted">Todavía no hay documentos guardados.</p>'}
+
+   <button class="full secondary" onclick="mostrarInicio()">Volver al inicio</button>
+  `;
+
+ }catch(error){
+  contenido.innerHTML=`<h2>Error al cargar documentos</h2>
+   <p>${escapar(error.message)}</p>
+   <button class="full secondary" onclick="mostrarInicio()">Volver</button>`;
+ }
+}
+
+function formularioDocumento(){
+ contenido.innerHTML=`
+  <h2>＋ Agregar documento</h2>
+
+  <form id="formDocumento">
+
+   <label>Tipo de documento *</label>
+   <select name="tipo" required>
+    <option value="SOAT">SOAT</option>
+    <option value="Revisión técnico-mecánica">Revisión técnico-mecánica</option>
+    <option value="Licencia de conducción">Licencia de conducción</option>
+    <option value="Licencia de tránsito">Licencia de tránsito</option>
+    <option value="Otro">Otro documento</option>
+   </select>
+
+   <label>Nombre o descripción *</label>
+   <input name="nombre" required placeholder="Ej. SOAT vigente">
+
+   <label>Fecha de vencimiento</label>
+   <input name="vencimiento" type="date">
+
+   <label>Archivo PDF o imagen *</label>
+   <input name="archivo" type="file"
+    accept=".pdf,image/*" required>
+
+   <label>Observaciones</label>
+   <textarea name="observaciones"
+    placeholder="Información adicional"></textarea>
+
+   <button type="submit" class="full">💾 Guardar documento</button>
+
+   <button type="button" class="full secondary"
+    style="margin-top:8px" onclick="mostrarDocumentos()">
+    Cancelar
+   </button>
+
+  </form>
+ `;
+
+ document.getElementById("formDocumento")
+ .addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const datos=new FormData(event.target);
+  const archivo=datos.get("archivo");
+
+  if(!archivo||!archivo.size){
+   alert("Selecciona un archivo.");
+   return;
+  }
+
+  if(datos.get("vencimiento")){
+   const fecha=new Date(datos.get("vencimiento")+"T00:00:00");
+   const hoy=new Date();
+   hoy.setHours(0,0,0,0);
+
+   if(fecha<hoy){
+    if(!confirm("La fecha de vencimiento ya pasó. ¿Deseas guardar el documento?"))return;
+   }
+  }
+
+  const documento={
+   id:"documento-"+nuevoId(),
+   tipo:datos.get("tipo"),
+   nombre:datos.get("nombre").trim(),
+   vencimiento:datos.get("vencimiento"),
+   observaciones:datos.get("observaciones").trim(),
+   archivoNombre:archivo.name,
+   archivoTipo:archivo.type||"application/octet-stream",
+   archivo:archivo,
+   fechaRegistro:new Date().toISOString()
+  };
+
+  try{
+   await RutaDB.guardar("documentos",documento);
+   alert("Documento guardado correctamente.");
+   mostrarDocumentos();
+  }catch(error){
+   alert("Error al guardar documento: "+error.message);
+  }
+ });
+}
+
+async function descargarDocumento(id){
+ try{
+  const documentos=await RutaDB.listar("documentos");
+  const documento=documentos.find(d=>d.id===id);
+
+  if(!documento||!documento.archivo){
+   alert("No se encontró el archivo.");
+   return;
+  }
+
+  const url=URL.createObjectURL(documento.archivo);
+  const enlace=document.createElement("a");
+
+  enlace.href=url;
+  enlace.download=documento.archivoNombre;
+  enlace.target="_blank";
+  enlace.click();
+
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+ }catch(error){
+  alert("Error al abrir documento: "+error.message);
+ }
+}
+
+async function eliminarDocumento(id){
+ if(!confirm("¿Seguro que deseas eliminar este documento?"))return;
+
+ try{
+  await RutaDB.eliminar("documentos",id);
+  mostrarDocumentos();
+ }catch(error){
+  alert("Error al eliminar documento: "+error.message);
+ }
+}
+
+// ==========================================
+// PRUEBA DE ALMACENAMIENTO
+// ==========================================
+
+async function guardarPrueba(){
+ try{
+  const dato=document.getElementById("datoPrueba").value;
+  if(!dato.trim()){alert("Escribe primero un dato.");return;}
+  await RutaDB.guardar("registros",{id:"prueba-inicial",contenido:dato,fecha:new Date().toISOString()});
+  document.getElementById("resultadoDB").textContent="Información guardada correctamente.";
+ }catch(error){alert("Error al guardar: "+error.message);}
+}
+async function leerPrueba(){
+ try{
+  const datos=await RutaDB.listar("registros");
+  const prueba=datos.find(d=>d.id==="prueba-inicial");
+  document.getElementById("resultadoDB").textContent=prueba?"Dato recuperado: "+prueba.contenido:"Todavía no hay información guardada.";
+ }catch(error){alert("Error al consultar: "+error.message);}
+}
+
+localStorage.setItem("rutaentrega_version","2.0");
+console.log("RutaEntrega 2.0: aplicación cargada");
+</script>
+
+<script>
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("./sw.js")
+   .catch(error=>console.error("Error del Service Worker:",error));
+ });
+}
+</script>
+</body>
+</html>
+
